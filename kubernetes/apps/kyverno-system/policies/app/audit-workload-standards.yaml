@@ -1,80 +1,60 @@
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policies.kyverno.io/validatingpolicy_v1.json
+# CEL port of the legacy kyverno.io/v1 ClusterPolicy (Kyverno 1.20 no longer
+# executes legacy policy types). Audit only: violations land in PolicyReports.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: audit-workload-standards
 spec:
-  admission: true
-  background: true
+  validationActions:
+    - Audit
   failurePolicy: Ignore
-  validationFailureAction: Audit
-  rules:
-    - name: require-container-requests
-      match: &workloads
-        any:
-          - resources:
-              kinds:
-                - Pod
-      exclude: &system-namespaces
-        any:
-          - resources:
-              namespaces:
-                - kube-system
-                - istio-system
-                - kyverno-system
-                - cnpg-system
-                - cert-manager
-                - external-secrets
-                - flux-system
-      validate:
-        allowExistingViolations: true
-        message: Containers must define CPU and memory requests.
-        foreach:
-          - list: request.object.spec.containers
-            pattern:
-              resources:
-                requests:
-                  cpu: "?*"
-                  memory: "?*"
-    - name: require-immutable-image-reference
-      match: *workloads
-      exclude: *system-namespaces
-      validate:
-        allowExistingViolations: true
-        message: Container images must use an explicit non-latest tag or digest.
-        foreach:
-          - list: request.object.spec.containers
-            deny:
-              conditions:
-                any:
-                  - key: "{{ regex_match('^.+(:[^/:]+|@sha256:[a-f0-9]{64})$', element.image) }}"
-                    operator: NotEquals
-                    value: true
-                  - key: "{{ regex_match('^.+:latest(@sha256:[a-f0-9]{64})?$', element.image) }}"
-                    operator: Equals
-                    value: true
-    - name: require-container-security-context
-      match: *workloads
-      exclude: *system-namespaces
-      validate:
-        allowExistingViolations: true
-        message: Containers must disable privilege escalation and drop all capabilities.
-        foreach:
-          - list: request.object.spec.containers
-            pattern:
-              securityContext:
-                allowPrivilegeEscalation: false
-                capabilities:
-                  drop:
-                    - ALL
-    - name: require-runtime-default-seccomp
-      match: *workloads
-      exclude: *system-namespaces
-      validate:
-        allowExistingViolations: true
-        message: Pods must use the RuntimeDefault seccomp profile.
-        pattern:
-          spec:
-            securityContext:
-              seccompProfile:
-                type: RuntimeDefault
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - istio-system
+            - kyverno-system
+            - cnpg-system
+            - cert-manager
+            - external-secrets
+            - flux-system
+  validations:
+    - message: Containers must define CPU and memory requests.
+      expression: >-
+        object.spec.containers.all(c,
+          has(c.resources) && has(c.resources.requests) &&
+          'cpu' in c.resources.requests && 'memory' in c.resources.requests)
+    - message: Container images must use an explicit non-latest tag or digest.
+      expression: >-
+        object.spec.containers.all(c,
+          c.image.matches('^.+(:[^/:]+|@sha256:[a-f0-9]{64})$') &&
+          !c.image.matches('^.+:latest(@sha256:[a-f0-9]{64})?$'))
+    - message: Containers must disable privilege escalation and drop all capabilities.
+      expression: >-
+        object.spec.containers.all(c,
+          has(c.securityContext) &&
+          has(c.securityContext.allowPrivilegeEscalation) &&
+          c.securityContext.allowPrivilegeEscalation == false &&
+          has(c.securityContext.capabilities) &&
+          has(c.securityContext.capabilities.drop) &&
+          'ALL' in c.securityContext.capabilities.drop)
+    - message: Pods must use the RuntimeDefault seccomp profile.
+      expression: >-
+        has(object.spec.securityContext) &&
+        has(object.spec.securityContext.seccompProfile) &&
+        object.spec.securityContext.seccompProfile.type == 'RuntimeDefault'

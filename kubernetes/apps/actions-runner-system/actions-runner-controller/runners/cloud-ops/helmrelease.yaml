@@ -56,8 +56,17 @@ spec:
             env:
               - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
                 value: "false"
+              # CI "Pull Images" job: talosctl --nodes "$NODE" image pull
+              - name: NODE
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.hostIP
             securityContext:
               allowPrivilegeEscalation: false
+            volumeMounts:
+              - mountPath: /var/run/secrets/talos.dev
+                name: talos
+                readOnly: true
             resources:
               requests:
                 cpu: 50m
@@ -69,3 +78,8 @@ spec:
           fsGroup: 1001
           fsGroupChangePolicy: OnRootMismatch
         serviceAccountName: *name
+        volumes:
+          - name: talos
+            secret:
+              secretName: *name
+              optional: true

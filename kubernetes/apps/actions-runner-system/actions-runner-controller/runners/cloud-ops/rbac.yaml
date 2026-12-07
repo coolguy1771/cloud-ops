@@ -16,3 +16,14 @@ subjects:
   - kind: ServiceAccount
     name: cloud-ops-runner
     namespace: actions-runner-system
+---
+# Talos API access for CI image pre-pulls. os:operator is the least role that
+# allows ImagePull (onedr0p uses os:admin). Needs os:operator in the control
+# plane kubernetesTalosAPIAccess.allowedRoles (infrastructure/omni/patches).
+apiVersion: talos.dev/v1alpha1
+kind: ServiceAccount
+metadata:
+  name: cloud-ops-runner
+spec:
+  roles:
+    - os:operator
