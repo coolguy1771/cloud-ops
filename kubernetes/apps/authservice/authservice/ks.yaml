@@ -11,11 +11,12 @@ spec:
     - name: istio
       namespace: istio-system
   interval: 1h
-  path: ./kubernetes/apps/authservice/app
+  path: ./kubernetes/apps/authservice/authservice/app
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
   targetNamespace: authservice
+  timeout: 10m
   wait: true

@@ -10,17 +10,24 @@ spec:
     name: flux-instance
   interval: 1h
   values:
+    # Re-check the latest Flux 2.x manifests hourly (chart default distribution:
+    # version "2.x" + flux-operator-manifests:latest). The old :v0.40.0 pin held the
+    # controllers on Flux 2.7 while the operator moved on.
+    commonAnnotations:
+      fluxcd.controlplane.io/reconcileArtifactEvery: 1h
     instance:
-      distribution:
-        artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests:v0.40.0
       cluster:
         domain: cluster.local
         networkPolicy: false
+        # concurrency 10, --requeue-dependency=5s, 2 CPU / 1Gi limits
+        size: medium
       components:
         - source-controller
         - kustomize-controller
         - helm-controller
         - notification-controller
+        # ArtifactGenerator (per-app artifacts from the monorepo)
+        - source-watcher
       sync:
         kind: GitRepository
         url: https://github.com/coolguy1771/cloud-ops.git
@@ -29,39 +36,8 @@ spec:
         interval: 1h
       kustomize:
         patches:
-          - # Increase the number of workers
-            patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --concurrent=10
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --requeue-dependency=5s
-            target:
-              kind: Deployment
-              name: (kustomize-controller|helm-controller|source-controller)
-          - # Increase the memory limits
-            patch: |-
-              apiVersion: apps/v1
-              kind: Deployment
-              metadata:
-                name: all
-              spec:
-                template:
-                  spec:
-                    containers:
-                      - name: manager
-                        resources:
-                          limits:
-                            memory: 2Gi
-            target:
-              kind: Deployment
-              name: (kustomize-controller|helm-controller|source-controller)
           - # Enable in-memory kustomize builds
             patch: |-
-              - op: add
-                path: /spec/template/spec/containers/0/args/-
-                value: --concurrent=20
               - op: replace
                 path: /spec/template/spec/volumes/0
                 value:
