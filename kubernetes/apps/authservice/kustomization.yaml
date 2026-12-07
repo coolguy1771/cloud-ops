@@ -6,4 +6,4 @@ namespace: authservice
 resources:
   - ./namespace.yaml
   - ./networkpolicy.yaml
-  - ./ks.yaml
+  - ./authservice/ks.yaml

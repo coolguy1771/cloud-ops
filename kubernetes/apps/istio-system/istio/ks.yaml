@@ -26,4 +26,5 @@ spec:
     name: flux-system
     namespace: flux-system
   targetNamespace: istio-system
+  timeout: 15m
   wait: true
