@@ -3,7 +3,7 @@
 # Secrets stay in the gitignored terraform.tfvars / workspace sensitive vars.
 
 # renovate: datasource=github-releases depName=siderolabs/talos
-talos_version = "1.14.6"
+talos_version = "1.14.7"
 
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
 kubernetes_version = "1.37.3"

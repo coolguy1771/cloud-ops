@@ -1,0 +1,101 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/v1/configmap.json
+# Mounted into authentik via `blueprints.configMaps` (helmrelease.yaml) and applied
+# automatically by the worker. Brings the custom OAuth2 scope mappings (previously
+# UI-managed) under GitOps, keyed by name so the existing objects (and their provider
+# attachments) are updated in place rather than recreated.
+#
+# Two authentik 2026.11 changes drove this:
+# - Scope mapping expressions MUST return a dict ("Property mapping must return one of
+#   dict, got bool"). The marker scopes below used to `return True`, which older versions
+#   silently ignored; on 2026.11 every token request asking for them raised
+#   configuration_error. They exist only so the scope is granted (the gateway checks the
+#   `scope` claim), so they return an empty dict - no extra claims.
+# - `User.ak_groups` is deprecated in favour of `User.groups`.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: authentik-scope-mappings-blueprint
+data:
+  scope-mappings.yaml: |
+    version: 1
+    metadata:
+      name: cloud-ops - OAuth2 scope mappings (observability M2M, groups)
+    entries:
+
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability mimir:read
+      attrs:
+        scope_name: mimir:read
+        description: Observability scope mimir:read
+        expression: return {}
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability mimir:write
+      attrs:
+        scope_name: mimir:write
+        description: Observability scope mimir:write
+        expression: return {}
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability loki:read
+      attrs:
+        scope_name: loki:read
+        description: Observability scope loki:read
+        expression: return {}
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability loki:write
+      attrs:
+        scope_name: loki:write
+        description: Observability scope loki:write
+        expression: return {}
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability tempo:read
+      attrs:
+        scope_name: tempo:read
+        description: Observability scope tempo:read
+        expression: return {}
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability tempo:write
+      attrs:
+        scope_name: tempo:write
+        description: Observability scope tempo:write
+        expression: return {}
+
+    # Named Mimir/Loki/Tempo tenant: explicit per-user/service-account
+    # observability_tenant attribute wins, else the tenant_id attributes of the user's
+    # groups (pipe-joined), else the shared witl-xyz tenant.
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: Observability tenant_id
+      attrs:
+        scope_name: tenant
+        description: Named Mimir/Loki/Tempo tenant; default witl-xyz (witl-xyz / home-ops + cloud-ops)
+        expression: |
+          tenant_ids = [
+              g.attributes.get("tenant_id")
+              for g in request.user.groups.all()
+              if g.attributes.get("tenant_id")
+          ]
+          return {
+              "tenant_id": (
+                  request.user.attributes.get("observability_tenant")
+                  or "|".join(sorted(set(tenant_ids)))
+                  or "witl-xyz"
+              ),
+          }
+
+    # Used by the hubble provider (authservice) for the cloud-ops-admin group check.
+    - model: authentik_providers_oauth2.scopemapping
+      identifiers:
+        name: OAuth2 groups (ak_groups)
+      attrs:
+        scope_name: groups
+        expression: |
+          return {
+            "groups": [g.name for g in request.user.groups.all()],
+          }

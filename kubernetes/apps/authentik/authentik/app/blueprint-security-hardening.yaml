@@ -59,6 +59,182 @@ data:
           - username
         show_matched_user: false
         pretend_user_exists: true
+        # Passkey-first login: offers the user's passkey via browser autofill (conditional
+        # WebAuthn) on the identification page. A successful passkey sets
+        # pending_user.backend + auth_method=auth_webauthn_pwl, so the shipped
+        # password-stage and MFA-stage policies skip both stages. Users without a
+        # (discoverable) passkey get the normal password + MFA path. Reuses the MFA
+        # validation stage so user verification stays "required" (passkey = 2 factors).
+        webauthn_stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+
+    # Passwordless after username: if the identified user has a WebAuthn device, skip the
+    # password stage (20) and the generic MFA stage (30) and instead require a passkey with
+    # user verification (25) - webauthn ONLY, so a TOTP code alone can never log a passkey
+    # user in. Users without a passkey keep password + MFA. Shipped bindings 20/30 don't set
+    # policy_engine_mode, so flipping them to "all" (ANDing the shipped policy with ours)
+    # can't be raced by a reapply of the shipped default blueprint.
+    # Trade-off: a real account with a passkey gets a different next step than an unknown
+    # username, so pretend_user_exists no longer fully hides those accounts.
+    - model: authentik_policies_expression.expressionpolicy
+      id: user-has-passkey
+      identifiers:
+        name: cloud-ops-pending-user-has-passkey
+      attrs:
+        expression: |
+          flow_plan = request.context.get("flow_plan")
+          user = flow_plan.context.get("pending_user") if flow_plan else None
+          if not user or not getattr(user, "pk", None):
+              return False
+          # Per-user opt-out (user settings checkbox below): keep password + any MFA device.
+          if (user.attributes.get("settings") or {}).get("password_mfa_login"):
+              return False
+          return ak_user_has_authenticator(user, "webauthn")
+
+    # Self-service opt-out toggle on the user settings page. Writes
+    # attributes.settings.password_mfa_login, read by the policy above. Opted-out users get
+    # password + the generic MFA stage (TOTP/static/WebAuthn); passkey autofill on the
+    # identification page still works for them.
+    # CAVEAT: `fields` is a list the shipped flow-default-user-settings-flow.yaml blueprint
+    # also sets. Blueprints only re-apply when their file hash changes, so an authentik
+    # upgrade that changes that shipped file drops this field from the page (the stored
+    # attribute stays and keeps working) until this blueprint is re-applied - re-check
+    # the settings page after bumping the chart.
+    - model: authentik_stages_prompt.prompt
+      id: prompt-field-password-mfa-login
+      identifiers:
+        name: cloud-ops-user-settings-field-password-mfa-login
+      attrs:
+        field_key: attributes.settings.password_mfa_login
+        label: Sign in with password + MFA instead of passkey
+        sub_text: When checked, entering your username asks for your password and any MFA device instead of going straight to your passkey.
+        type: checkbox
+        required: false
+        order: 204
+        placeholder: ""
+        placeholder_expression: false
+        initial_value_expression: true
+        initial_value: |
+          try:
+              return bool((user.attributes.get("settings") or {}).get("password_mfa_login", False))
+          except Exception:
+              return False
+    - model: authentik_stages_prompt.promptstage
+      identifiers:
+        name: default-user-settings
+      attrs:
+        fields:
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-username]]
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-name]]
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-email]]
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-locale]]
+          - !KeyOf prompt-field-password-mfa-login
+    - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+      id: passkey-login-stage
+      identifiers:
+        name: cloud-ops-passkey-login
+      attrs:
+        device_classes:
+          - webauthn
+        webauthn_user_verification: required
+        not_configured_action: deny
+        last_auth_threshold: seconds=0
+    - model: authentik_flows.flowstagebinding
+      id: passkey-login-binding
+      identifiers:
+        target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+        stage: !KeyOf passkey-login-stage
+        order: 25
+      attrs:
+        evaluate_on_plan: false
+        re_evaluate_policies: true
+        policy_engine_mode: all
+    # Run only if not already authenticated (passkey autofill on the identification page
+    # sets pending_user.backend) AND the user has a passkey.
+    - model: authentik_policies.policybinding
+      identifiers:
+        order: 10
+        target: !KeyOf passkey-login-binding
+        policy: !Find [authentik_policies_expression.expressionpolicy, [name, default-authentication-flow-password-stage]]
+      attrs:
+        failure_result: false
+    - model: authentik_policies.policybinding
+      identifiers:
+        order: 20
+        target: !KeyOf passkey-login-binding
+        policy: !KeyOf user-has-passkey
+      attrs:
+        failure_result: false
+    # Password (20) and MFA (30): additionally require that the user has NO passkey.
+    # failure_result true = fail closed to the normal password/MFA path.
+    - model: authentik_flows.flowstagebinding
+      id: password-binding
+      identifiers:
+        target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+        stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+        order: 20
+      attrs:
+        re_evaluate_policies: true
+        policy_engine_mode: all
+    - model: authentik_policies.policybinding
+      identifiers:
+        order: 20
+        target: !KeyOf password-binding
+        policy: !KeyOf user-has-passkey
+      attrs:
+        negate: true
+        failure_result: true
+    - model: authentik_flows.flowstagebinding
+      id: mfa-binding
+      identifiers:
+        target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+        stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+        order: 30
+      attrs:
+        re_evaluate_policies: true
+        policy_engine_mode: all
+    - model: authentik_policies.policybinding
+      identifiers:
+        order: 20
+        target: !KeyOf mfa-binding
+        policy: !KeyOf user-has-passkey
+      attrs:
+        negate: true
+        failure_result: true
+
+    # Turnstile only for low-reputation IPs. authentik scores IPs -1 per failed login /
+    # +1 per success (bounded, expiring), so a clean IP skips the captcha and one with
+    # repeated recent failures gets challenged. ReputationPolicy passes when
+    # score <= threshold. IP-only: the username is unknown when this binding is first
+    # evaluated, and a username check would let an attacker force captchas on a victim.
+    # Policies are evaluated when the stage is reached (not at plan time) so failures
+    # earlier in the same flow attempt count.
+    - model: authentik_policies_reputation.reputationpolicy
+      id: low-reputation-ip
+      identifiers:
+        name: cloud-ops-low-reputation-ip
+      attrs:
+        check_ip: true
+        check_username: false
+        threshold: -3
+    - model: authentik_flows.flowstagebinding
+      id: turnstile-login-binding
+      identifiers:
+        target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+        stage: !Find [authentik_stages_captcha.captchastage, [name, turnstile-login]]
+        order: 15
+      attrs:
+        evaluate_on_plan: false
+        re_evaluate_policies: true
+        policy_engine_mode: any
+    - model: authentik_policies.policybinding
+      identifiers:
+        order: 0
+        target: !KeyOf turnstile-login-binding
+        policy: !KeyOf low-reputation-ip
+      attrs:
+        negate: false
+        timeout: 30
+        failure_result: true
 
     # Sessions: force re-auth of other sessions on new login; don't persist a long-lived
     # "remember this device" cookie. network_binding/geoip_binding are set here too - they

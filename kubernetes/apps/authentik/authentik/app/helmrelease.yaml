@@ -40,6 +40,7 @@ spec:
       configMaps:
         - authentik-security-hardening-blueprint
         - authentik-recovery-blueprint
+        - authentik-scope-mappings-blueprint
     # GeoIP session binding (network_binding/geoip_binding are already set in the security
     # hardening blueprint - they're inert until these databases exist). Create a 1Password
     # item "authentik-geoip" with fields account_id/license_key (from a MaxMind GeoLite2
@@ -166,6 +167,9 @@ spec:
     worker:
       podAnnotations:
         secret.reloader.stakater.com/reload: authentik-secrets
+        # The worker's blueprint file watcher misses kubelet's ConfigMap symlink swap, so
+        # edited blueprints never re-apply on their own; restart the worker instead.
+        configmap.reloader.stakater.com/reload: authentik-security-hardening-blueprint,authentik-recovery-blueprint,authentik-scope-mappings-blueprint
       autoscaling:
         enabled: true
       pdb:
