@@ -166,6 +166,6 @@ variable "kubernetes_version" {
 variable "talos_version" {
   description = "Talos version for the Omni cluster (semver, no v prefix)"
   type        = string
-  default     = "1.14.2"
+  default     = "1.14.6"
 }
 
