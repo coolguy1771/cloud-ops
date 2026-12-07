@@ -1,33 +1,41 @@
 ---
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/policies.kyverno.io/validatingpolicy_v1.json
+# CEL port of the legacy kyverno.io/v1 ClusterPolicy (Kyverno 1.20 no longer
+# executes legacy policy types).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: disallow-default-namespace
 spec:
-  admission: true
-  background: true
+  validationActions:
+    - Deny
   failurePolicy: Ignore
-  validationFailureAction: Enforce
-  rules:
-    - name: require-application-namespace
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-                - Deployment
-                - StatefulSet
-                - DaemonSet
-                - Job
-                - CronJob
-                - ReplicaSet
-                - ReplicationController
-                - external-secrets.io/*/ExternalSecret
-                - external-secrets.io/*/PushSecret
-                - external-secrets.io/*/SecretStore
-              namespaces:
-                - default
-      validate:
-        allowExistingViolations: false
-        message: The default namespace is reserved; choose an application namespace.
-        deny: {}
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "replicationcontrollers"]
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments", "statefulsets", "daemonsets", "replicasets"]
+      - apiGroups: ["batch"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["jobs", "cronjobs"]
+      - apiGroups: ["external-secrets.io"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["externalsecrets", "pushsecrets", "secretstores"]
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: default
+  validations:
+    - message: The default namespace is reserved; choose an application namespace.
+      expression: "false"

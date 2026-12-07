@@ -45,8 +45,10 @@ jobs:
     permissions:
       packages: read
     steps:
+      # Renovate needs most of the app's permissions (contents, PRs, issues,
+      # workflows, statuses, checks), so the token keeps the installation scope.
       - name: Generate Token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0 # zizmor: ignore[github-app]
         id: app-token
         with:
           app-id: ${{ secrets.BOT_APP_ID }}

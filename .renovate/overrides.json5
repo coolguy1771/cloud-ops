@@ -2,6 +2,12 @@
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   packageRules: [
     {
+      description: "flate release tags are v-prefixed; CI pins bare semver",
+      matchDatasources: ["github-releases"],
+      matchPackageNames: ["home-operations/flate"],
+      extractVersion: "^v(?<version>.*)$",
+    },
+    {
       description: "Override Helmfile Dependency Name",
       matchDatasources: ["docker"],
       matchManagers: ["helmfile"],
