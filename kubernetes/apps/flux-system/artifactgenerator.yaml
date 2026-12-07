@@ -1,0 +1,26 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/source.extensions.fluxcd.io/artifactgenerator_v1beta1.json
+# One ExternalArtifact per kubernetes/apps/{namespace}/{app} (same pattern as
+# onedr0p/home-ops): a commit only changes the artifacts of the apps it touches,
+# so unrelated Kustomizations are not rebuilt. Shared components are copied in.
+# flux-operator and flux-instance stay on the flux-system GitRepository so a
+# broken source-watcher can still be fixed from Git.
+apiVersion: source.extensions.fluxcd.io/v1beta1
+kind: ArtifactGenerator
+metadata:
+  name: apps
+spec:
+  sources:
+    - alias: repo
+      kind: GitRepository
+      name: flux-system
+  pathPattern: "@repo/kubernetes/apps/{namespace}/{app}"
+  artifacts:
+    - name: "{app}"
+      namespace: "{namespace}"
+      originRevision: "@repo"
+      copy:
+        - from: "@repo/kubernetes/apps/{namespace}/{app}/**"
+          to: "@artifact/kubernetes/apps/{namespace}/{app}/"
+        - from: "@repo/kubernetes/components/**"
+          to: "@artifact/kubernetes/components/"

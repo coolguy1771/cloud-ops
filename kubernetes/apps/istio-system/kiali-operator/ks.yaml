@@ -16,9 +16,8 @@ spec:
   path: ./kubernetes/apps/istio-system/kiali-operator/app
   prune: true
   sourceRef:
-    kind: GitRepository
-    name: flux-system
-    namespace: flux-system
+    kind: ExternalArtifact
+    name: kiali-operator
   targetNamespace: istio-system
   timeout: 10m
   wait: true

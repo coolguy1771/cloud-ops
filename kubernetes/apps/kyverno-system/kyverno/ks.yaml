@@ -11,9 +11,8 @@ spec:
   path: ./kubernetes/apps/kyverno-system/kyverno/app
   prune: true
   sourceRef:
-    kind: GitRepository
-    name: flux-system
-    namespace: flux-system
+    kind: ExternalArtifact
+    name: kyverno
   targetNamespace: kyverno-system
   timeout: 20m
   wait: true

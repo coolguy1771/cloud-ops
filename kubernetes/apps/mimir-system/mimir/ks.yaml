@@ -13,9 +13,8 @@ spec:
   path: ./kubernetes/apps/mimir-system/mimir/app
   prune: true
   sourceRef:
-    kind: GitRepository
-    name: flux-system
-    namespace: flux-system
+    kind: ExternalArtifact
+    name: mimir
   targetNamespace: *namespace
   timeout: 10m
   wait: false
