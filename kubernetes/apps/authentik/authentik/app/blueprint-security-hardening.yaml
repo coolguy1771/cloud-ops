@@ -85,7 +85,49 @@ data:
           user = flow_plan.context.get("pending_user") if flow_plan else None
           if not user or not getattr(user, "pk", None):
               return False
+          # Per-user opt-out (user settings checkbox below): keep password + any MFA device.
+          if (user.attributes.get("settings") or {}).get("password_mfa_login"):
+              return False
           return ak_user_has_authenticator(user, "webauthn")
+
+    # Self-service opt-out toggle on the user settings page. Writes
+    # attributes.settings.password_mfa_login, read by the policy above. Opted-out users get
+    # password + the generic MFA stage (TOTP/static/WebAuthn); passkey autofill on the
+    # identification page still works for them.
+    # CAVEAT: `fields` is a list the shipped flow-default-user-settings-flow.yaml blueprint
+    # also sets. Blueprints only re-apply when their file hash changes, so an authentik
+    # upgrade that changes that shipped file drops this field from the page (the stored
+    # attribute stays and keeps working) until this blueprint is re-applied - re-check
+    # the settings page after bumping the chart.
+    - model: authentik_stages_prompt.prompt
+      id: prompt-field-password-mfa-login
+      identifiers:
+        name: cloud-ops-user-settings-field-password-mfa-login
+      attrs:
+        field_key: attributes.settings.password_mfa_login
+        label: Sign in with password + MFA instead of passkey
+        sub_text: When checked, entering your username asks for your password and any MFA device instead of going straight to your passkey.
+        type: checkbox
+        required: false
+        order: 204
+        placeholder: ""
+        placeholder_expression: false
+        initial_value_expression: true
+        initial_value: |
+          try:
+              return bool((user.attributes.get("settings") or {}).get("password_mfa_login", False))
+          except Exception:
+              return False
+    - model: authentik_stages_prompt.promptstage
+      identifiers:
+        name: default-user-settings
+      attrs:
+        fields:
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-username]]
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-name]]
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-email]]
+          - !Find [authentik_stages_prompt.prompt, [name, default-user-settings-field-locale]]
+          - !KeyOf prompt-field-password-mfa-login
     - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
       id: passkey-login-stage
       identifiers:
