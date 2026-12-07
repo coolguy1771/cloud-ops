@@ -11,3 +11,4 @@ resources:
   - ./scaledobjects.yaml
   - ./blueprint-security-hardening.yaml
   - ./blueprint-recovery-flow.yaml
+  - ./blueprint-scope-mappings.yaml
