@@ -167,6 +167,9 @@ spec:
     worker:
       podAnnotations:
         secret.reloader.stakater.com/reload: authentik-secrets
+        # The worker's blueprint file watcher misses kubelet's ConfigMap symlink swap, so
+        # edited blueprints never re-apply on their own; restart the worker instead.
+        configmap.reloader.stakater.com/reload: authentik-security-hardening-blueprint,authentik-recovery-blueprint,authentik-scope-mappings-blueprint
       autoscaling:
         enabled: true
       pdb:
