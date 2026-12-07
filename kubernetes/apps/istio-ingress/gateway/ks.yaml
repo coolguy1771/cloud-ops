@@ -13,9 +13,8 @@ spec:
   path: ./kubernetes/apps/istio-ingress/gateway/app
   prune: true
   sourceRef:
-    kind: GitRepository
-    name: flux-system
-    namespace: flux-system
+    kind: ExternalArtifact
+    name: gateway
   targetNamespace: istio-ingress
   timeout: 10m
   wait: true

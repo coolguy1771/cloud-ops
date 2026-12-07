@@ -14,9 +14,8 @@ spec:
         name: github-status-app
   prune: true
   sourceRef:
-    kind: GitRepository
-    name: flux-system
-    namespace: flux-system
+    kind: ExternalArtifact
+    name: github-status
   targetNamespace: flux-system
   timeout: 10m
   wait: true
