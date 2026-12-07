@@ -59,6 +59,48 @@ data:
           - username
         show_matched_user: false
         pretend_user_exists: true
+        # Passkey-first login: offers the user's passkey via browser autofill (conditional
+        # WebAuthn) on the identification page. A successful passkey sets
+        # pending_user.backend + auth_method=auth_webauthn_pwl, so the shipped
+        # password-stage and MFA-stage policies skip both stages. Users without a
+        # (discoverable) passkey get the normal password + MFA path. Reuses the MFA
+        # validation stage so user verification stays "required" (passkey = 2 factors).
+        webauthn_stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+
+    # Turnstile only for low-reputation IPs. authentik scores IPs -1 per failed login /
+    # +1 per success (bounded, expiring), so a clean IP skips the captcha and one with
+    # repeated recent failures gets challenged. ReputationPolicy passes when
+    # score <= threshold. IP-only: the username is unknown when this binding is first
+    # evaluated, and a username check would let an attacker force captchas on a victim.
+    # Policies are evaluated when the stage is reached (not at plan time) so failures
+    # earlier in the same flow attempt count.
+    - model: authentik_policies_reputation.reputationpolicy
+      id: low-reputation-ip
+      identifiers:
+        name: cloud-ops-low-reputation-ip
+      attrs:
+        check_ip: true
+        check_username: false
+        threshold: -3
+    - model: authentik_flows.flowstagebinding
+      id: turnstile-login-binding
+      identifiers:
+        target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+        stage: !Find [authentik_stages_captcha.captchastage, [name, turnstile-login]]
+        order: 15
+      attrs:
+        evaluate_on_plan: false
+        re_evaluate_policies: true
+        policy_engine_mode: any
+    - model: authentik_policies.policybinding
+      identifiers:
+        order: 0
+        target: !KeyOf turnstile-login-binding
+        policy: !KeyOf low-reputation-ip
+      attrs:
+        negate: false
+        timeout: 30
+        failure_result: true
 
     # Sessions: force re-auth of other sessions on new login; don't persist a long-lived
     # "remember this device" cookie. network_binding/geoip_binding are set here too - they

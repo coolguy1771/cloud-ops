@@ -18,6 +18,10 @@ spec:
     remediation:
       retries: 3
   values:
+    env:
+      # Post-quantum key exchange (X25519MLKEM768 only) for HBONE mTLS. Requires the
+      # tls-aws-lc crypto provider (upstream default). Must match istiod's policy.
+      COMPLIANCE_POLICY: pqc
     resources:
       requests:
         cpu: 100m

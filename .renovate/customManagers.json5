@@ -23,5 +23,17 @@
       ],
       datasourceTemplate: "{{#if datasource}}{{{datasource}}}{{else}}github-releases{{/if}}",
     },
+    {
+      customType: "regex",
+      description: "Process annotated Terraform tfvars versions",
+      managerFilePatterns: ["/\\.tfvars$/"],
+      matchStrings: [
+        // # renovate: datasource=github-releases depName=siderolabs/talos
+        // talos_version = "1.14.6"
+        "datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s*\\w+\\s*=\\s*\"(?<currentValue>[^\"]+)\"",
+      ],
+      // Release tags are v-prefixed; tfvars hold bare semver.
+      extractVersionTemplate: "^v?(?<version>.*)$",
+    },
   ],
 }

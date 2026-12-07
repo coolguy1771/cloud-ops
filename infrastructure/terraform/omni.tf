@@ -15,6 +15,21 @@ resource "omni_machine_set" "control_plane" {
   role    = "controlplane"
 }
 
+# Control-plane system extensions. The control-plane Hetzner image shipped with
+# gvisor, kata-containers, wasmedge and stargz-snapshotter; nothing uses those
+# runtimes (no RuntimeClasses), and stargz broke cp-2 on 2026-11-24: switching the
+# CRI snapshotter overlayfs -> stargz with discard_unpacked_layers left image
+# records whose layers could no longer be unpacked, so no sandbox could start.
+# Match the workers instead.
+resource "omni_machine_extensions" "control_plane" {
+  cluster    = omni_cluster.this.name
+  extensions = ["siderolabs/qemu-guest-agent"]
+
+  selector = {
+    machine_set = omni_machine_set.control_plane.id
+  }
+}
+
 # The workers machine set is defined in hetzner_infra_provider.tf — it draws
 # from a MachineClass (dynamic allocation) rather than being declared here.
 

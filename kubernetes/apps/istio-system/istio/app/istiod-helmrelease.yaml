@@ -77,3 +77,9 @@ spec:
     pilot:
       env:
         PILOT_ENABLE_AMBIENT_CONTROLLERS: "true"
+        # Post-quantum key exchange: TLS 1.3 + X25519MLKEM768 only, for mesh mTLS,
+        # gateway/waypoint downstream+upstream TLS, and the istiod xDS server.
+        # Propagated to gateway/waypoint proxies via the injection template.
+        # Must match ztunnel's COMPLIANCE_POLICY (ztunnel-helmrelease.yaml).
+        # Public clients reach the gateway via Cloudflare (PQ to origin supported).
+        COMPLIANCE_POLICY: pqc
