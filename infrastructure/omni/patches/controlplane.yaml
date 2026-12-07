@@ -3,12 +3,15 @@
 # kubernetesTalosAPIAccess grants talos-ccm the os:reader role so it can query
 # the Talos API (machine type, region, zone) for node metadata and providerID.
 # Without this the CCM cannot initialize nodes and they stay unschedulable.
+# os:operator lets the cloud-ops-runner Talos ServiceAccount pre-pull PR images
+# (CI "Pull Images" job; ImagePull needs operator or admin).
 machine:
   features:
     kubernetesTalosAPIAccess:
       enabled: true
       allowedRoles:
         - os:reader
+        - os:operator
       allowedKubernetesNamespaces:
         - kube-system
         - actions-runner-system
