@@ -74,13 +74,12 @@ spec:
         - path:
             type: PathPrefix
             value: /alertmanager
-        # Alertmanager operational (status, configs, ring — no delete_tenant_config)
+        # Alertmanager operational (status, ring). configs and delete_tenant_config are
+        # not routed: /multitenant_alertmanager/configs returns every tenant's config,
+        # including receiver secrets.
         - path:
             type: PathPrefix
             value: /multitenant_alertmanager/status
-        - path:
-            type: PathPrefix
-            value: /multitenant_alertmanager/configs
         - path:
             type: PathPrefix
             value: /multitenant_alertmanager/ring

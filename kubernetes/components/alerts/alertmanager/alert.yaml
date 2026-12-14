@@ -32,4 +32,6 @@ spec:
     - dial.*tcp.*timeout
     - dial.*tcp.*unreachable
     - waiting.*socket
+  eventMetadata:
+    cluster: cloud-ops
   suspend: false
