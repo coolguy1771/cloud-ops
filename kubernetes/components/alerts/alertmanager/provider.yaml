@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/notification.toolkit.fluxcd.io/provider_v1.json
+apiVersion: notification.toolkit.fluxcd.io/v1
+kind: Provider
+metadata:
+  name: alertmanager
+spec:
+  type: alertmanager
+  # Mimir's Alertmanager is multi-tenant and needs an X-Scope-OrgID header,
+  # which the Flux alertmanager provider cannot send. mimir-alertmanager-proxy
+  # (Envoy, in mimir-system) injects "X-Scope-OrgID: witl-xyz" and forwards to
+  # mimir-app:8080.
+  address: http://mimir-alertmanager-proxy.mimir-system.svc.cluster.local:8080/alertmanager/api/v2/alerts/

@@ -1,0 +1,142 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mimir-alertmanager-proxy
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: mimir-alertmanager-proxy
+  interval: 1h
+  values:
+    controllers:
+      mimir-alertmanager-proxy:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: mirror.gcr.io/envoyproxy/envoy
+              tag: v1.39.1
+              pullPolicy: IfNotPresent
+            args:
+              - -c
+              - /etc/envoy/envoy.yaml
+              - --service-cluster
+              - mimir-alertmanager-proxy
+              - --service-node
+              - mimir-alertmanager-proxy
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+                  timeoutSeconds: 2
+                  failureThreshold: 3
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: 8080
+                  initialDelaySeconds: 2
+                  periodSeconds: 3
+                  failureThreshold: 30
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 10m
+                memory: 48Mi
+              limits:
+                memory: 128Mi
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    service:
+      app:
+        ports:
+          http:
+            port: 8080
+            primary: true
+    configMaps:
+      config:
+        data:
+          envoy.yaml: |
+            admin:
+              address:
+                socket_address: { address: 127.0.0.1, port_value: 9901 }
+            static_resources:
+              listeners:
+                - name: alertmanager
+                  address:
+                    socket_address: { address: 0.0.0.0, port_value: 8080 }
+                  filter_chains:
+                    - filters:
+                        - name: envoy.filters.network.http_connection_manager
+                          typed_config:
+                            "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                            stat_prefix: alertmanager
+                            route_config:
+                              name: local
+                              virtual_hosts:
+                                - name: mimir
+                                  domains: ["*"]
+                                  routes:
+                                    - match: { prefix: "/" }
+                                      route:
+                                        cluster: mimir
+                                        timeout: 30s
+                                      request_headers_to_add:
+                                        - header: { key: "X-Scope-OrgID", value: "witl-xyz" }
+                                          append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            http_filters:
+                              - name: envoy.filters.http.health_check
+                                typed_config:
+                                  "@type": type.googleapis.com/envoy.extensions.filters.http.health_check.v3.HealthCheck
+                                  pass_through_mode: false
+                                  headers:
+                                    - name: ":path"
+                                      string_match: { exact: "/healthz" }
+                              - name: envoy.filters.http.router
+                                typed_config:
+                                  "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+              clusters:
+                - name: mimir
+                  type: STRICT_DNS
+                  lb_policy: ROUND_ROBIN
+                  connect_timeout: 5s
+                  load_assignment:
+                    cluster_name: mimir
+                    endpoints:
+                      - lb_endpoints:
+                          - endpoint:
+                              address:
+                                socket_address:
+                                  address: mimir-app.mimir-system.svc.cluster.local
+                                  port_value: 8080
+    persistence:
+      config:
+        type: configMap
+        identifier: config
+        globalMounts:
+          - path: /etc/envoy
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

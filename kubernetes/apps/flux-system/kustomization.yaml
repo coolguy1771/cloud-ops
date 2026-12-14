@@ -10,3 +10,4 @@ resources:
   - ./flux-operator/ks.yaml
   - ./github-status/secrets/ks.yaml
   - ./github-status/ks.yaml
+  - ./flux-alerts/ks.yaml
