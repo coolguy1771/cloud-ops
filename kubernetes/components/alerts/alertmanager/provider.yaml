@@ -10,4 +10,4 @@ spec:
   # which the Flux alertmanager provider cannot send. mimir-alertmanager-proxy
   # (Envoy, in mimir-system) injects "X-Scope-OrgID: witl-xyz" and forwards to
   # mimir-app:8080.
-  address: http://mimir-alertmanager-proxy.mimir-system.svc.cluster.local:8080/alertmanager/api/v2/alerts/
+  address: http://mimir-alertmanager-proxy.mimir-system.svc.cluster.local:8080/alertmanager/api/v2/alerts
