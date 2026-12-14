@@ -207,9 +207,9 @@ spec:
               # Alertmanager UI + buildinfo
               - "/alertmanager/*"
               - "/alertmanager"
-              # Alertmanager operational (status, configs, ring)
+              # Alertmanager operational (status, ring). /multitenant_alertmanager/configs
+              # is not exposed: it returns every tenant's config, including receiver secrets.
               - "/multitenant_alertmanager/status"
-              - "/multitenant_alertmanager/configs"
               - "/multitenant_alertmanager/ring"
               # Alertmanager configuration (GET/POST; DELETE via separate rule below)
               - "/api/v1/alerts"
@@ -293,9 +293,9 @@ spec:
               # Alertmanager UI + buildinfo
               - "/alertmanager/*"
               - "/alertmanager"
-              # Alertmanager operational (status, configs, ring)
+              # Alertmanager operational (status, ring). /multitenant_alertmanager/configs
+              # is not exposed: it returns every tenant's config, including receiver secrets.
               - "/multitenant_alertmanager/status"
-              - "/multitenant_alertmanager/configs"
               - "/multitenant_alertmanager/ring"
               # Alertmanager configuration (GET/POST; DELETE via separate rule below)
               - "/api/v1/alerts"
