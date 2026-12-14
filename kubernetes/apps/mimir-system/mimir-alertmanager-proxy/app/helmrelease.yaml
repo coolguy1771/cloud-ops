@@ -18,7 +18,7 @@ spec:
           app:
             image:
               repository: mirror.gcr.io/envoyproxy/envoy
-              tag: v1.39.1
+              tag: v1.40.2
               pullPolicy: IfNotPresent
             args:
               - -c
