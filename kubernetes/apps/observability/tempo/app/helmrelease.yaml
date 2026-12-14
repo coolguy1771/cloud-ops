@@ -102,6 +102,11 @@ spec:
           memory: 2Gi
       extraArgs:
         - "-config.expand-env=true"
+      # Without a soft limit Go lets the heap reach ~2x the live set; block
+      # completion (WAL -> parquet) pushed that past the 2Gi limit (OOMKilled).
+      extraEnv:
+        - name: GOMEMLIMIT
+          value: 1700MiB
       extraEnvFrom:
         - secretRef:
             name: tempo-r2-credentials
@@ -111,6 +116,9 @@ spec:
         storageClass: hcloud-volumes
       config:
         replication_factor: 3
+        # RF=3 means every ingester completes every block; cut blocks every
+        # 10m (default 30m) so each in-memory completion is ~1/3 the size.
+        max_block_duration: 10m
     distributor:
       autoscaling:
         enabled: true
