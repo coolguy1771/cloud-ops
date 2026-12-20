@@ -45,7 +45,7 @@
       description: "Istio Group",
       groupName: "istio",
       matchDatasources: ["docker"],
-      matchPackageNames: ["/istio-release/"],
+      matchPackageNames: ["ghcr.io/istio/release/charts/**"],
       group: {
         commitMessageTopic: "{{{groupName}}} group",
       },
