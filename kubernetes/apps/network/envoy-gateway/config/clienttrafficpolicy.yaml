@@ -24,10 +24,6 @@ spec:
     alpnProtocols:
       - h2
       - http/1.1
-  # Cutover to Cloudflare Tunnel: the Hetzner LB still sends PROXY protocol, cloudflared
-  # does not. optional accepts both until the LB is removed (then this block goes away).
-  proxyProtocol:
-    optional: true
   connection:
     connectionLimit:
       value: 10000
@@ -93,10 +89,6 @@ spec:
     alpnProtocols:
       - h2
       - http/1.1
-  # Cutover to Cloudflare Tunnel: the Hetzner LB still sends PROXY protocol, cloudflared
-  # does not. optional accepts both until the LB is removed (then this block goes away).
-  proxyProtocol:
-    optional: true
   connection:
     connectionLimit:
       value: 10000
