@@ -7,6 +7,5 @@ resources:
   - ./helmrelease.yaml
   - ./externalsecret.yaml
   - ./httproute.yaml
-  - ./peerauthentication.yaml
   - ./servicemonitor.yaml
   - ./securitypolicy.yaml

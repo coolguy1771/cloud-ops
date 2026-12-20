@@ -1,10 +1,15 @@
 ---
-# Ambient application traffic enters workloads through ztunnel's HBONE port.
-# The cluster-wide host-probe policy separately permits kubelet probes.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+# Leaving Istio ambient: traffic now arrives on the workloads' own ports instead of
+# ztunnel's HBONE port. Same L4 reach as before (any in-cluster client), port-scoped:
+# Grafana 3000/9094, Loki 3100, Tempo 3200, OTLP 4317/4318, memberlist 7946,
+# gRPC 9095, memcached 11211/9150, Alloy 12345, kube-state-metrics 8080/8081,
+# alloy-operator 8081/8082, grafana-operator 8888/9090.
+# 15008 stays until istio-system is uninstalled, for clients still in the mesh.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: ambient-ingress
+  name: namespace-ingress
 spec:
   endpointSelector: {}
   ingress:
@@ -12,9 +17,41 @@ spec:
         - cluster
       toPorts:
         - ports:
+            - port: "3000"
+              protocol: TCP
+            - port: "9094"
+              protocol: TCP
+            - port: "3100"
+              protocol: TCP
+            - port: "3200"
+              protocol: TCP
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
+            - port: "7946"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8081"
+              protocol: TCP
+            - port: "8082"
+              protocol: TCP
+            - port: "8888"
+              protocol: TCP
+            - port: "9090"
+              protocol: TCP
+            - port: "9095"
+              protocol: TCP
+            - port: "9150"
+              protocol: TCP
+            - port: "11211"
+              protocol: TCP
+            - port: "12345"
+              protocol: TCP
             - port: "15008"
               protocol: TCP
-    # Envoy Gateway proxies (not mesh members, so plaintext on the app port).
+    # Envoy Gateway proxies (public ingress).
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network
@@ -28,10 +65,9 @@ spec:
               protocol: TCP
             - port: "3200"
               protocol: TCP
-            - port: "4318"
-              protocol: TCP
-            # Proxy traces to alloy-receiver (OTLP/gRPC).
             - port: "4317"
+              protocol: TCP
+            - port: "4318"
               protocol: TCP
     # Alloy PodMonitor/ServiceMonitor scrapes may address pod IPs directly.
     - fromEndpoints:

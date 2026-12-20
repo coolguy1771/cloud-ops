@@ -8,5 +8,4 @@ resources:
   - ./helmrelease.yaml
   - ./ocirepository.yaml
   - ./networkpolicy.yaml
-  - ./authorizationpolicy.yaml
   - ./scaledobject.yaml

@@ -6,8 +6,6 @@ namespace: observability
 resources:
   - ./namespace.yaml
   - ./networkpolicy.yaml
-  - ./waypoint.yaml
-  - ./waypoint-scaledobject.yaml
   - ./grafana/ks.yaml
   - ./loki/app
   - ./tempo/app

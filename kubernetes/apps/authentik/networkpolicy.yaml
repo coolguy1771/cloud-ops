@@ -1,10 +1,13 @@
 ---
-# Ambient application traffic enters workloads through ztunnel's HBONE port.
-# The cluster-wide host-probe policy separately permits kubelet probes.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
+# Leaving Istio ambient: traffic now arrives on the workloads' own ports instead of
+# ztunnel's HBONE port. Same L4 reach as before (any in-cluster client), port-scoped:
+# Authentik HTTP 9000, HTTPS 9443, metrics 9300.
+# 15008 stays until istio-system is uninstalled, for clients still in the mesh.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: ambient-ingress
+  name: namespace-ingress
 spec:
   endpointSelector: {}
   ingress:
@@ -12,9 +15,15 @@ spec:
         - cluster
       toPorts:
         - ports:
+            - port: "9000"
+              protocol: TCP
+            - port: "9300"
+              protocol: TCP
+            - port: "9443"
+              protocol: TCP
             - port: "15008"
               protocol: TCP
-    # Envoy Gateway proxies (not mesh members, so plaintext on the app port).
+    # Envoy Gateway proxies (public ingress).
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network

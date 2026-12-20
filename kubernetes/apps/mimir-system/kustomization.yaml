@@ -6,7 +6,5 @@ namespace: mimir-system
 resources:
   - ./namespace.yaml
   - ./networkpolicy.yaml
-  - ./waypoint.yaml
-  - ./waypoint-scaledobject.yaml
   - ./mimir/ks.yaml
   - ./mimir-alertmanager-proxy/ks.yaml
