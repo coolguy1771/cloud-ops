@@ -19,12 +19,13 @@ spec:
         - limit:
             requests: 12000
             unit: Minute
-  # No default request timeout (Istio parity). Without this Envoy applies 15s to every
-  # route, which cuts long Grafana queries, Authentik's outpost websocket and Hubble's
-  # flow streams. Routes that want a bound set one in their own merged policy.
+  # Bounded default (Envoy's own default is 15s, too short for dashboards). Routes that
+  # carry long-lived streams (Grafana Live, Authentik outpost websocket, Hubble flows,
+  # Loki tail) lift it to 0s in their own merged policy; those streams are still
+  # bounded by Envoy's 5m stream idle timeout.
   timeout:
     http:
-      requestTimeout: 0s
+      requestTimeout: 300s
   # Response compression when the client (Cloudflare) accepts it; smaller than 1 KiB is
   # not worth the CPU. Cuts origin egress for dashboards and query results.
   compressor:
