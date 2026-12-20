@@ -62,8 +62,6 @@ spec:
           component: app.kubernetes.io/component
           part_of: app.kubernetes.io/part-of
           instance: app.kubernetes.io/instance
-        namespaceLabels:
-          istio_dataplane: istio.io/dataplane-mode
       k8s-metadata-host: *k8sMetadata
       k8s-metadata-annotation: *k8sMetadata
       k8s-metadata-operator: *k8sMetadata
@@ -135,16 +133,6 @@ spec:
       enabled: false
     integrations:
       collector: alloy-metrics
-      istio:
-        instances:
-          - name: istio
-            # Ambient: no sidecars; ztunnel/waypoints scraped via PodMonitors.
-            sidecarMetrics:
-              enabled: false
-            istiodMetrics:
-              enabled: true
-              namespace: istio-system
-              serviceName: istiod
       cert-manager:
         instances:
           - name: cert-manager
