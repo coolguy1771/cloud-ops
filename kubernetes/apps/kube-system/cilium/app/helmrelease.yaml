@@ -62,6 +62,12 @@ spec:
       # Standalone Cilium Envoy DaemonSet: enables L7 (HTTP/Kafka) rules in
       # CiliumNetworkPolicies and L7 flow visibility in Hubble.
       enabled: true
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
     resources:
       requests:
         cpu: 100m
