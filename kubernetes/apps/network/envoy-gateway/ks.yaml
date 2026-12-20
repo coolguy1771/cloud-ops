@@ -31,10 +31,6 @@ spec:
   dependsOn:
     - name: envoy-gateway
     - name: certificates-import
-    # Mesh-wide PeerAuthentication must be PERMISSIVE before the (non-mesh) proxies
-    # send plaintext to ambient backends. Remove once Istio is uninstalled.
-    - name: istio
-      namespace: istio-system
   healthChecks:
     - apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway

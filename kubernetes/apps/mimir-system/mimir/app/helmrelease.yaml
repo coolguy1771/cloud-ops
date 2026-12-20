@@ -119,7 +119,7 @@ spec:
               grpc_server_max_recv_msg_size: 104857600
               grpc_server_max_send_msg_size: 104857600
 
-            # Grafana dashboards (e.g. Istio) fan out many parallel queries;
+            # Grafana dashboards fan out many parallel queries;
             # default query-scheduler limit (100) returns 429 too_many_requests.
             query_scheduler:
               max_outstanding_requests_per_tenant: 512

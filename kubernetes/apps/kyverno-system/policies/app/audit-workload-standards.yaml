@@ -27,7 +27,6 @@ spec:
           operator: NotIn
           values:
             - kube-system
-            - istio-system
             - kyverno-system
             - cnpg-system
             - cert-manager

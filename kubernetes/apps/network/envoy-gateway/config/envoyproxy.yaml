@@ -24,8 +24,6 @@ spec:
               memory: 1Gi
         pod:
           labels:
-            # Not an ambient mesh member (the mesh is being removed).
-            istio.io/dataplane-mode: none
           affinity:
             podAntiAffinity:
               # preferred, not required: a hard region constraint blocks the surge pod

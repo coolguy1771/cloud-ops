@@ -17,12 +17,12 @@ Kubernetes GitOps for a Talos cluster on Hetzner Cloud, managed with Flux and bo
                              │
 ┌────────────────────────────▼────────────────────────────────────┐
 │  Cilium 1.20 (full KPR)                                         │
-│  VXLAN tunnel · socketLB · cni.exclusive=false (Istio chaining) │
+│  VXLAN tunnel · socketLB · Hubble                               │
 └────────────┬───────────────────────────────┬────────────────────┘
              │                               │
 ┌────────────▼────────────┐    ┌─────────────▼────────────────────┐
-│  Istio Ambient Mode     │    │  Istio Gateway (ingress)         │
-│  istiod · cni · ztunnel │    │  external-dns · Cloudflare proxy │
+│  CiliumNetworkPolicies  │    │  Envoy Gateway (ingress)         │
+│  port + identity scoped │    │  external-dns · Cloudflare proxy │
 └─────────────────────────┘    └──────────────────────────────────┘
 ```
 
@@ -31,7 +31,7 @@ Kubernetes GitOps for a Talos cluster on Hetzner Cloud, managed with Flux and bo
 | Infrastructure | Terraform (`infrastructure/terraform`) — Hetzner Cloud + Omni cluster |
 | Bootstrap | Helmfile (`bootstrap/helmfile`) installs CRDs and core platform charts before Flux takes over |
 | GitOps | Flux Operator + FluxInstance sync `kubernetes/flux/cluster` |
-| Networking | Cilium KPR, Istio ambient mesh, Istio Gateway ingress |
+| Networking | Cilium KPR + network policies, Envoy Gateway ingress |
 | Secrets | External Secrets Operator + 1Password Connect |
 | Observability | Grafana Operator, Mimir, Loki |
 | CI/CD | GitHub Actions (flux-local, renovate) + ARC v2 self-hosted runners |
@@ -99,25 +99,18 @@ flux get helmreleases -A
 Key namespaces to check:
 
 - `kube-system/cilium` — KPR healthz on `:10256`
-- `istio-system` — `istiod`, `istio-cni-node`, `ztunnel` pods running
+- `network` — `envoy-gateway` controller and `envoy-external` proxies running; `kubectl -n network get gateway envoy-external` is `Programmed`
 - `actions-runner-system` — ARC controller and `cloud-ops-runner` scale set
 
-## Istio ambient mode
+## Ingress (Envoy Gateway)
 
-Istio is installed in [ambient mode](https://istio.io/latest/docs/ambient/) via four Helm charts managed by Flux:
+Envoy Gateway (`kubernetes/apps/network/envoy-gateway/`) runs one Gateway, `envoy-external`, behind a Hetzner load balancer with PROXY protocol, serving `*.cloud.witl.xyz` (Authentik on its own `https-auth` listener).
 
-1. `istio-base` — CRDs and cluster roles
-2. `istiod` — control plane (`profile: ambient`)
-3. `istio-cni` — traffic redirection (`profile: ambient`, `HOST_PROBE_SNAT_IP` for Cilium KPR)
-4. `ztunnel` — node-level L4 proxy
+- TLS 1.3 only with post-quantum key exchange (`X25519MLKEM768`, `MLKEM1024`) — `config/clienttrafficpolicy.yaml`.
+- The Gateway's SecurityPolicy denies by default: every HTTPRoute needs its own `securitypolicy.yaml` beside it (JWT + scope rules for Mimir/Loki/Tempo, OIDC for Hubble, explicit allow for apps that authenticate themselves).
+- Cloudflare-aware real client IP via a Lua EnvoyExtensionPolicy.
 
-To enroll a namespace in the mesh:
-
-```bash
-kubectl label namespace <namespace> istio.io/dataplane-mode=ambient
-```
-
-A `CiliumClusterwideNetworkPolicy` (`allow-ambient-hostprobes`) is included so kubelet health probes work when default-deny network policies are in use.
+To expose an app: add an HTTPRoute with `parentRefs: [{name: envoy-external, namespace: network, sectionName: https}]`, a SecurityPolicy targeting it, and allow the proxies (`app.kubernetes.io/name: envoy`, `app.kubernetes.io/component: proxy` in `network`) to the backend port in the namespace's CiliumNetworkPolicy.
 
 ## Cilium kube-proxy replacement
 
@@ -177,7 +170,7 @@ docker run --rm -v "$(pwd):/github/workspace" \
 
 Renovate opens PRs for Helm chart and container image updates. Platform upgrades (Talos, Kubernetes) are set in `infrastructure/terraform/terraform.tfvars` (`talos_version`, `kubernetes_version`).
 
-When upgrading Istio, bump the `tag` in all four `OCIRepository` manifests under `kubernetes/apps/istio-system/istio/app/` and add or update the matching CRD entry in `bootstrap/helmfile/crds.yaml` if needed.
+When upgrading Envoy Gateway, bump the chart `tag` in `kubernetes/apps/network/envoy-gateway/app/ocirepository.yaml`, the dashboard URLs in `grafanadashboard.yaml`, and `envoy-gateway-crds` in `bootstrap/helmfile/crds.yaml` together.
 
 ## License
 

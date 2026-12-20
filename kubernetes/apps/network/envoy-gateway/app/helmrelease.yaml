@@ -39,8 +39,6 @@ spec:
       replicas: 2
       pod:
         labels:
-          # Not an ambient mesh member (the mesh is being removed).
-          istio.io/dataplane-mode: none
       envoyGateway:
         resources:
           requests:

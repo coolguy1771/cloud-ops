@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
-# Identity-scoped like the former Istio AuthorizationPolicy (namespace + service account).
-# 15008 stays until istio-system is uninstalled, for clients still in the mesh.
+# Identity-scoped: each client is matched by namespace + service account.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -19,8 +18,6 @@ spec:
         - ports:
             - port: "80"
               protocol: TCP
-            - port: "15008"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: observability
@@ -28,6 +25,4 @@ spec:
       toPorts:
         - ports:
             - port: "80"
-              protocol: TCP
-            - port: "15008"
               protocol: TCP
