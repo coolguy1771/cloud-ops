@@ -37,8 +37,6 @@ spec:
     deployment:
       # Leader-elected; two replicas so the PDB below never blocks a node drain.
       replicas: 2
-      pod:
-        labels:
       envoyGateway:
         resources:
           requests:

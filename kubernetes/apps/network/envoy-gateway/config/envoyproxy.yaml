@@ -23,7 +23,6 @@ spec:
             limits:
               memory: 1Gi
         pod:
-          labels:
           affinity:
             podAntiAffinity:
               # preferred, not required: a hard region constraint blocks the surge pod
