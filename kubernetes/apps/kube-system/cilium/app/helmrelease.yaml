@@ -27,7 +27,9 @@ spec:
     ipv6:
       enabled: false
     cni:
-      exclusive: false
+      # Sole CNI: Cilium removes any other CNI config it finds on the node, so nothing
+      # can chain a plugin in front of it (was false for istio-cni chaining).
+      exclusive: true
       install: true
     encryption:
       enabled: false
@@ -45,7 +47,8 @@ spec:
       hostRoot: /sys/fs/cgroup
     iptablesRandomFully: true
     bpf:
-      masquerade: false
+      # eBPF SNAT instead of iptables (was false for Istio ambient probe SNAT).
+      masquerade: true
       preallocateMaps: true
     endpointRoutes:
       enabled: true
@@ -53,9 +56,18 @@ spec:
       enabled: true
     socketLB:
       enabled: true
-      hostNamespaceOnly: true
+      # Socket LB in pod namespaces too (was host-only so ztunnel saw service VIPs).
+      hostNamespaceOnly: false
     envoy:
-      enabled: false
+      # Standalone Cilium Envoy DaemonSet: enables L7 (HTTP/Kafka) rules in
+      # CiliumNetworkPolicies and L7 flow visibility in Hubble.
+      enabled: true
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 512Mi
     resources:
       requests:
         cpu: 100m
