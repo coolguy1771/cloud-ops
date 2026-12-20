@@ -18,8 +18,11 @@ kind: Gateway
 metadata:
   name: envoy-external
   annotations:
-    # Publish A/AAAA for routes to the Hetzner LB (Cloudflare proxied via extraArgs).
+    # Cloudflare-proxied records (--cloudflare-proxied) for every attached route.
     external-dns.alpha.kubernetes.io/hostname: "*.cloud.witl.xyz"
+    # Publish every attached route as a CNAME to the Cloudflare Tunnel (DNSEndpoint in
+    # cloudflare-tunnel) instead of an A record to the load balancer.
+    external-dns.alpha.kubernetes.io/target: external.cloud.witl.xyz
 spec:
   gatewayClassName: envoy
   listeners:
