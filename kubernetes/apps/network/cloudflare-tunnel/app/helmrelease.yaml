@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-# Disabled: ingress is Envoy Gateway + Cloudflare DNS proxy (no cloudflared).
-# Keep manifests for optional re-enable; replicas: 0 stops the Deployment.
+# Public ingress: Cloudflare edge -> this tunnel (outbound-only) -> Envoy Gateway.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -14,7 +13,7 @@ spec:
   values:
     controllers:
       cloudflare-tunnel:
-        replicas: 0
+        replicas: 2
         strategy: RollingUpdate
         annotations:
           reloader.stakater.com/auto: "true"
@@ -28,7 +27,8 @@ spec:
               TUNNEL_METRICS: 0.0.0.0:8080
               TUNNEL_EDGE_IP_VERSION: 4
               TUNNEL_LOGLEVEL: info
-              TUNNEL_POST_QUANTUM: false
+              # Strict X25519MLKEM768 to the edge; supported over HTTP/2 as well as QUIC.
+              TUNNEL_POST_QUANTUM: true
               TUNNEL_TRANSPORT_PROTOCOL: "http2"
             envFrom:
               - secretRef:
@@ -59,6 +59,13 @@ spec:
               limits:
                 memory: 256Mi
     defaultPodOptions:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudflare-tunnel
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -81,10 +88,11 @@ spec:
                 originRequest:
                   http2Origin: true
                   keepAliveTimeout: 3600s
-                  originServerName: external.cloud.witl.xyz
+                  # SNI = the request's host, so auth.cloud.witl.xyz reaches its own
+                  # https-auth listener (a fixed SNI would land everything on the wildcard).
+                  # The origin cert (*.cloud.witl.xyz, Let's Encrypt) is verified.
+                  matchSNItoHost: true
                   tcpKeepAlive: 7200s
-                # The listener requires PROXY protocol; set proxyProtocol.optional in the
-                # Envoy Gateway ClientTrafficPolicy before re-enabling cloudflared.
                 service: https://envoy-external.network.svc.cluster.local:443
               - service: http_status:404
     persistence:

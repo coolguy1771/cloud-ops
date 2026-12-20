@@ -12,7 +12,17 @@ spec:
       app.kubernetes.io/component: proxy
       app.kubernetes.io/name: envoy
   ingress:
-    # Public HTTPS from the Hetzner LB. With KPR the LB traffic arrives as world, or
+    # Cloudflare Tunnel: cloudflared is the only pod allowed on the listener port (the
+    # real-IP Lua trusts the pod network because of this rule).
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: cloudflare-tunnel
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    # Public HTTPS from the Hetzner LB (removed with the LB at the end of the cutover). With KPR the LB traffic arrives as world, or
     # as host/remote-node after Cilium SNAT; the client is identified by PROXY protocol.
     - fromEntities:
         - world
