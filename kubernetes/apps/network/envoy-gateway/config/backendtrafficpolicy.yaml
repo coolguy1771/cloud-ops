@@ -19,6 +19,20 @@ spec:
         - limit:
             requests: 12000
             unit: Minute
+  # Bounded default (Envoy's own default is 15s, too short for dashboards). Routes that
+  # carry long-lived streams (Grafana Live, Authentik outpost websocket, Hubble flows,
+  # Loki tail) lift it to 0s in their own merged policy; those streams are still
+  # bounded by Envoy's 5m stream idle timeout.
+  timeout:
+    http:
+      requestTimeout: 300s
+  # Response compression when the client (Cloudflare) accepts it; smaller than 1 KiB is
+  # not worth the CPU. Cuts origin egress for dashboards and query results.
+  compressor:
+    - type: Brotli
+      minContentLength: 1Ki
+    - type: Gzip
+      minContentLength: 1Ki
   tcpKeepalive:
     idleTime: 600s
     interval: 60s

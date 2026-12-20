@@ -20,6 +20,14 @@ spec:
         issuer: https://auth.cloud.witl.xyz/application/o/grafana/
         remoteJWKS:
           uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+          backendRefs:
+            # In-cluster (plain HTTP to :9000, Host stays auth.cloud.witl.xyz) so key
+            # fetches never loop out through Cloudflare and back in via this gateway.
+            - group: ""
+              kind: Service
+              name: authentik-server
+              namespace: authentik
+              port: 80
         claimToHeaders:
           - claim: tenant_id
             header: X-Scope-OrgID
@@ -27,6 +35,14 @@ spec:
         issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
         remoteJWKS:
           uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+          backendRefs:
+            # In-cluster (plain HTTP to :9000, Host stays auth.cloud.witl.xyz) so key
+            # fetches never loop out through Cloudflare and back in via this gateway.
+            - group: ""
+              kind: Service
+              name: authentik-server
+              namespace: authentik
+              port: 80
         claimToHeaders:
           - claim: tenant_id
             header: X-Scope-OrgID
@@ -81,6 +97,14 @@ spec:
         issuer: https://auth.cloud.witl.xyz/application/o/grafana/
         remoteJWKS:
           uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+          backendRefs:
+            # In-cluster (plain HTTP to :9000, Host stays auth.cloud.witl.xyz) so key
+            # fetches never loop out through Cloudflare and back in via this gateway.
+            - group: ""
+              kind: Service
+              name: authentik-server
+              namespace: authentik
+              port: 80
         claimToHeaders:
           - claim: tenant_id
             header: X-Scope-OrgID
@@ -88,6 +112,14 @@ spec:
         issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
         remoteJWKS:
           uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+          backendRefs:
+            # In-cluster (plain HTTP to :9000, Host stays auth.cloud.witl.xyz) so key
+            # fetches never loop out through Cloudflare and back in via this gateway.
+            - group: ""
+              kind: Service
+              name: authentik-server
+              namespace: authentik
+              port: 80
         claimToHeaders:
           - claim: tenant_id
             header: X-Scope-OrgID

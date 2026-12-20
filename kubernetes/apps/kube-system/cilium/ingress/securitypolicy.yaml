@@ -15,6 +15,19 @@ spec:
   oidc:
     provider:
       issuer: https://auth.cloud.witl.xyz/application/o/hubble/
+      # Endpoints given explicitly so the controller never needs the public discovery
+      # document (it was unreachable while ingress was down, leaving this policy
+      # rejected). The browser is still sent to the public authorize URL; the token
+      # exchange goes in-cluster via backendRefs.
+      authorizationEndpoint: https://auth.cloud.witl.xyz/application/o/authorize/
+      tokenEndpoint: https://auth.cloud.witl.xyz/application/o/token/
+      endSessionEndpoint: https://auth.cloud.witl.xyz/application/o/hubble/end-session/
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: authentik-server
+          namespace: authentik
+          port: 80
     clientIDRef:
       name: hubble-oidc
     clientSecret:
@@ -28,5 +41,8 @@ spec:
     cookieConfig:
       sameSite: Lax
     refreshToken: true
+  # Reject state-changing requests (POST/PUT/PATCH/DELETE) whose Origin/Referer is
+  # not this host. Browser-only route: no machine client posts here.
+  csrf: {}
   authorization:
     defaultAction: Allow

@@ -1,0 +1,92 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_backendtrafficpolicies.yaml
+# Ingest: only provably-safe retries (the request never reached the backend), so a
+# push is never delivered twice.
+# No active health check: the distributor's OTLP port (4318) has no /ready.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: tempo-write
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: tempo-write
+  # Merge into the Gateway policy (rate limit, keepalive, compression) instead of
+  # replacing it.
+  mergeType: StrategicMerge
+  timeout:
+    http:
+      requestTimeout: 60s
+  retry:
+    numRetries: 2
+    perRetry:
+      backOff:
+        baseInterval: 100ms
+        maxInterval: 1s
+    retryOn:
+      triggers: ["connect-failure", "reset-before-request", "refused-stream"]
+  circuitBreaker:
+    # Cap concurrent retries so a failing backend can't trigger a retry storm.
+    maxParallelRetries: 16
+  healthCheck:
+    # Eject an endpoint after repeated 502/503/504s; never eject more than half.
+    passive:
+      consecutiveGatewayErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+  # Hard cap on push bodies: Envoy receives the whole body before forwarding, so an
+  # oversized push is rejected with 413 instead of streaming into the backend.
+  requestBuffer:
+    limit: 10Mi
+    mode: BufferAndLimit
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_backendtrafficpolicies.yaml
+# Queries: also retry on 503 (overloaded or restarting querier).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: tempo-read
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: tempo-read
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: tempo-ready
+  # Merge into the Gateway policy (rate limit, keepalive, compression) instead of
+  # replacing it.
+  mergeType: StrategicMerge
+  timeout:
+    http:
+      requestTimeout: 300s
+  retry:
+    numRetries: 2
+    perRetry:
+      backOff:
+        baseInterval: 100ms
+        maxInterval: 1s
+    retryOn:
+      triggers: ["connect-failure", "reset-before-request", "refused-stream", "retriable-status-codes"]
+      httpStatusCodes: [503]
+  circuitBreaker:
+    # Cap concurrent retries so a failing backend can't trigger a retry storm.
+    maxParallelRetries: 16
+  healthCheck:
+    # Eject an endpoint after repeated 502/503/504s; never eject more than half.
+    passive:
+      consecutiveGatewayErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+    active:
+      type: HTTP
+      interval: 10s
+      timeout: 2s
+      unhealthyThreshold: 3
+      healthyThreshold: 1
+      http:
+        path: /ready
+        expectedStatuses: [200]

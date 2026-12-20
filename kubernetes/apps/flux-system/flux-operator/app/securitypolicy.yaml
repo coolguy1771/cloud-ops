@@ -10,5 +10,8 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: flux-operator
+  # Reject state-changing requests (POST/PUT/PATCH/DELETE) whose Origin/Referer is
+  # not this host. Browser-only route: no machine client posts here.
+  csrf: {}
   authorization:
     defaultAction: Allow
