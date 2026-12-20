@@ -1,0 +1,98 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_backendtrafficpolicies.yaml
+# Ingest: only provably-safe retries (the request never reached the backend), so a
+# push is never delivered twice.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: mimir-write
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: mimir-write
+  # Merge into the Gateway policy (rate limit, keepalive, compression) instead of
+  # replacing it.
+  mergeType: StrategicMerge
+  timeout:
+    http:
+      requestTimeout: 60s
+  retry:
+    numRetries: 2
+    perRetry:
+      backOff:
+        baseInterval: 100ms
+        maxInterval: 1s
+    retryOn:
+      triggers: ["connect-failure", "reset-before-request", "refused-stream"]
+  circuitBreaker:
+    # Cap concurrent retries so a failing backend can't trigger a retry storm.
+    maxParallelRetries: 16
+  healthCheck:
+    # Eject an endpoint after repeated 502/503/504s; never eject more than half.
+    passive:
+      consecutiveGatewayErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+    active:
+      type: HTTP
+      interval: 10s
+      timeout: 2s
+      unhealthyThreshold: 3
+      healthyThreshold: 1
+      http:
+        path: /ready
+        expectedStatuses: [200]
+  # Hard cap on push bodies: Envoy receives the whole body before forwarding, so an
+  # oversized push is rejected with 413 instead of streaming into the backend.
+  requestBuffer:
+    limit: 10Mi
+    mode: BufferAndLimit
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_backendtrafficpolicies.yaml
+# Queries: also retry on 503 (overloaded or restarting querier).
+# Above Mimir's 2m querier timeout so Mimir, not the gateway, ends slow queries.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: mimir-read
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: mimir-read
+  # Merge into the Gateway policy (rate limit, keepalive, compression) instead of
+  # replacing it.
+  mergeType: StrategicMerge
+  timeout:
+    http:
+      requestTimeout: 300s
+  retry:
+    numRetries: 2
+    perRetry:
+      backOff:
+        baseInterval: 100ms
+        maxInterval: 1s
+    retryOn:
+      triggers: ["connect-failure", "reset-before-request", "refused-stream", "retriable-status-codes"]
+      httpStatusCodes: [503]
+  circuitBreaker:
+    # Cap concurrent retries so a failing backend can't trigger a retry storm.
+    maxParallelRetries: 16
+  healthCheck:
+    # Eject an endpoint after repeated 502/503/504s; never eject more than half.
+    passive:
+      consecutiveGatewayErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+    active:
+      type: HTTP
+      interval: 10s
+      timeout: 2s
+      unhealthyThreshold: 3
+      healthyThreshold: 1
+      http:
+        path: /ready
+        expectedStatuses: [200]
