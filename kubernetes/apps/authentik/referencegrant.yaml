@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/gateway.networking.k8s.io/referencegrant_v1beta1.json
+# Lets Envoy Gateway SecurityPolicies fetch Authentik's JWKS / OIDC token endpoint
+# in-cluster (authentik-server Service) instead of looping out through Cloudflare
+# and back in through the public gateway.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: authentik-server-from-securitypolicies
+spec:
+  from:
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: mimir-system
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: observability
+    - group: gateway.envoyproxy.io
+      kind: SecurityPolicy
+      namespace: kube-system
+  to:
+    - group: ""
+      kind: Service
+      name: authentik-server
