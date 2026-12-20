@@ -13,7 +13,8 @@ spec:
       app.kubernetes.io/name: envoy
   ingress:
     # Cloudflare Tunnel: cloudflared is the only pod allowed on the listener port (the
-    # real-IP Lua trusts the pod network because of this rule).
+    # real-IP Lua trusts the pod network because of this rule; namespace-ingress in
+    # network/networkpolicy.yaml must not open 10443 to anything else).
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: network
@@ -22,8 +23,10 @@ spec:
         - ports:
             - port: "10443"
               protocol: TCP
-    # Public HTTPS from the Hetzner LB (removed with the LB at the end of the cutover). With KPR the LB traffic arrives as world, or
-    # as host/remote-node after Cilium SNAT; the client is identified by PROXY protocol.
+    # Public HTTPS from the Hetzner LB, removed with the LB in stage 3. With KPR the LB
+    # traffic arrives as world, or as host/remote-node after Cilium SNAT; the client is
+    # identified by PROXY protocol. Until then, node-local processes reach the listener
+    # from their cilium_host IP (pod CIDR) and are trusted by the real-IP Lua.
     - fromEntities:
         - world
         - host
