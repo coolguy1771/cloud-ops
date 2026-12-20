@@ -114,14 +114,15 @@ To expose an app: add an HTTPRoute with `parentRefs: [{name: envoy-external, nam
 
 ## Cilium kube-proxy replacement
 
-Cilium is configured for full KPR with Istio compatibility:
+Cilium is configured for full KPR as the sole CNI:
 
 | Setting | Value | Purpose |
 |---------|-------|---------|
 | `kubeProxyReplacement` | `true` | Replace kube-proxy entirely |
-| `socketLB.hostNamespaceOnly` | `true` | Avoid interfering with Istio proxies |
-| `cni.exclusive` | `false` | Allow Istio CNI plugin chaining |
-| `bpf.masquerade` | `false` | Use iptables masquerading (required for Istio ambient probes) |
+| `socketLB.hostNamespaceOnly` | `false` | Socket-level service load balancing in every pod |
+| `cni.exclusive` | `true` | Cilium is the only CNI; foreign CNI configs are removed |
+| `bpf.masquerade` | `true` | eBPF masquerading instead of iptables |
+| `envoy.enabled` | `true` | L7 network policy and Hubble L7 visibility |
 | `k8sServiceHost` / `k8sServicePort` | `127.0.0.1:7445` | Route API traffic through KubePrism |
 
 ## GitHub Actions runners
