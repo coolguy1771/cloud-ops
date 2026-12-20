@@ -66,18 +66,9 @@ spec:
         minAvailable: 1
       envoyService:
         name: envoy-external
-        annotations:
-          load-balancer.hetzner.cloud/name: cloud-ops-envoy-external
-          load-balancer.hetzner.cloud/network-zone: eu-central
-          load-balancer.hetzner.cloud/use-private-ip: "true"
-          # Keep the LB's private IP out of Service/Gateway status: external-dns
-          # publishes every status address and Cloudflare rejects proxied records
-          # for private targets (error 9003), failing every sync (ExternalDNSStale).
-          load-balancer.hetzner.cloud/disable-private-ingress: "true"
-          load-balancer.hetzner.cloud/network: cloud-ops
-          # Preserve the real peer (Cloudflare edge or direct client) through the LB +
-          # Cilium SNAT. Must stay paired with proxyProtocol in clienttrafficpolicy.yaml.
-          load-balancer.hetzner.cloud/uses-proxyprotocol: "true"
+        # No public load balancer: the only way in is the Cloudflare Tunnel (cloudflared
+        # dials out to Cloudflare and forwards to this Service).
+        type: ClusterIP
   shutdown:
     drainTimeout: 60s
   telemetry:

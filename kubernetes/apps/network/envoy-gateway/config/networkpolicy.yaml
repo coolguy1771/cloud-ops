@@ -23,18 +23,6 @@ spec:
         - ports:
             - port: "10443"
               protocol: TCP
-    # Public HTTPS from the Hetzner LB, removed with the LB in stage 3. With KPR the LB
-    # traffic arrives as world, or as host/remote-node after Cilium SNAT; the client is
-    # identified by PROXY protocol. Until then, node-local processes reach the listener
-    # from their cilium_host IP (pod CIDR) and are trusted by the real-IP Lua.
-    - fromEntities:
-        - world
-        - host
-        - remote-node
-      toPorts:
-        - ports:
-            - port: "10443"
-              protocol: TCP
     # Kubelet probes: Envoy readiness (19003) and the shutdown-manager (19002).
     - fromEntities:
         - host
