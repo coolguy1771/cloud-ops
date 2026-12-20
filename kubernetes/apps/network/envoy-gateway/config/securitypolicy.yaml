@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Fail closed: any route on this Gateway without its own SecurityPolicy is denied.
+# (Istio equivalent: ALLOW policies on the gateway made everything else deny.)
+# Each HTTPRoute carries its own policy beside it; a route-level policy replaces this one.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: envoy-external-default-deny
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  authorization:
+    defaultAction: Deny

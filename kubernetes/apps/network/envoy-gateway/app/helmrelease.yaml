@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: envoy-gateway
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: envoy-gateway
+  interval: 1h
+  install:
+    # Envoy Gateway + Gateway API CRDs ship in the chart's crds/ dir; keep them in
+    # step with the controller on upgrades (Helm alone only creates them once).
+    crds: CreateReplace
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    global:
+      imageRegistry: mirror.gcr.io
+    config:
+      envoyGateway:
+        extensionApis:
+          # Cloudflare-aware real-IP Lua (config/envoyextensionpolicy.yaml).
+          enableLua: true
+        provider:
+          type: Kubernetes
+          kubernetes:
+            deploy:
+              # Proxies run in the Gateway's namespace (network), next to the TLS secret.
+              type: GatewayNamespace
+    deployment:
+      # Leader-elected; two replicas so the PDB below never blocks a node drain.
+      replicas: 2
+      pod:
+        labels:
+          # Not an ambient mesh member (the mesh is being removed).
+          istio.io/dataplane-mode: none
+      envoyGateway:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+    podDisruptionBudget:
+      minAvailable: 1

@@ -1,0 +1,143 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_clienttrafficpolicies.yaml
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: envoy-external
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  # TLS 1.3 only with post-quantum key exchange only, matching the Istio gateway's
+  # COMPLIANCE_POLICY=pqc it replaces. Cloudflare's origin pulls and Go 1.24+ clients
+  # (Alloy, Grafana) all offer X25519MLKEM768; MLKEM1024 is the CNSA 2.0 option.
+  tls:
+    minVersion: "1.3"
+    maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - MLKEM1024
+    # The certificate is ECDSA P-384 (network/certificates/export).
+    signatureAlgorithms:
+      - ecdsa_secp384r1_sha384
+    alpnProtocols:
+      - h2
+      - http/1.1
+  # The Hetzner LB sends PROXY protocol (uses-proxyprotocol in envoyproxy.yaml); the
+  # recovered peer feeds the Cloudflare-aware real-IP Lua (envoyextensionpolicy.yaml).
+  proxyProtocol:
+    optional: false
+  connection:
+    connectionLimit:
+      value: 10000
+      closeDelay: 5s
+  timeout:
+    http:
+      idleTimeout: 300s
+  http2:
+    maxConcurrentStreams: 100
+    initialStreamWindowSize: 64Ki
+    initialConnectionWindowSize: 1Mi
+    onInvalidMessage: TerminateStream
+  path:
+    # Merge // but never decode %2F: decoding breaks Mimir ruler namespaces.
+    disableMergeSlashes: false
+    escapedSlashesAction: KeepUnchanged
+  headers:
+    withUnderscoresAction: RejectRequest
+    requestID: PreserveOrGenerate
+    # Tenant comes only from a validated JWT (claimToHeaders in each route's
+    # SecurityPolicy). Strip any client-supplied value before filters run.
+    earlyRequestHeaders:
+      remove:
+        - X-Scope-OrgID
+    # Gateway-wide defaults; addIfAbsent lets apps that set their own win.
+    lateResponseHeaders:
+      addIfAbsent:
+        - name: Strict-Transport-Security
+          value: max-age=31536000; includeSubDomains
+        - name: X-Content-Type-Options
+          value: nosniff
+        - name: Referrer-Policy
+          value: strict-origin-when-cross-origin
+        - name: X-Frame-Options
+          value: SAMEORIGIN
+
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_clienttrafficpolicies.yaml
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: envoy-external-auth
+# A listener-targeted policy replaces (does not merge with) the Gateway-wide one, so
+# this repeats it in full and only adds Authentik's CSP. Keep the two in sync.
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+      sectionName: https-auth
+  # TLS 1.3 only with post-quantum key exchange only, matching the Istio gateway's
+  # COMPLIANCE_POLICY=pqc it replaces. Cloudflare's origin pulls and Go 1.24+ clients
+  # (Alloy, Grafana) all offer X25519MLKEM768; MLKEM1024 is the CNSA 2.0 option.
+  tls:
+    minVersion: "1.3"
+    maxVersion: "1.3"
+    ecdhCurves:
+      - X25519MLKEM768
+      - MLKEM1024
+    # The certificate is ECDSA P-384 (network/certificates/export).
+    signatureAlgorithms:
+      - ecdsa_secp384r1_sha384
+    alpnProtocols:
+      - h2
+      - http/1.1
+  # The Hetzner LB sends PROXY protocol (uses-proxyprotocol in envoyproxy.yaml); the
+  # recovered peer feeds the Cloudflare-aware real-IP Lua (envoyextensionpolicy.yaml).
+  proxyProtocol:
+    optional: false
+  connection:
+    connectionLimit:
+      value: 10000
+      closeDelay: 5s
+  timeout:
+    http:
+      idleTimeout: 300s
+  http2:
+    maxConcurrentStreams: 100
+    initialStreamWindowSize: 64Ki
+    initialConnectionWindowSize: 1Mi
+    onInvalidMessage: TerminateStream
+  path:
+    # Merge // but never decode %2F: decoding breaks Mimir ruler namespaces.
+    disableMergeSlashes: false
+    escapedSlashesAction: KeepUnchanged
+  headers:
+    withUnderscoresAction: RejectRequest
+    requestID: PreserveOrGenerate
+    # Tenant comes only from a validated JWT (claimToHeaders in each route's
+    # SecurityPolicy). Strip any client-supplied value before filters run.
+    earlyRequestHeaders:
+      remove:
+        - X-Scope-OrgID
+    # Gateway-wide defaults; addIfAbsent lets apps that set their own win.
+    lateResponseHeaders:
+      addIfAbsent:
+        - name: Strict-Transport-Security
+          value: max-age=31536000; includeSubDomains
+        - name: X-Content-Type-Options
+          value: nosniff
+        - name: Referrer-Policy
+          value: strict-origin-when-cross-origin
+        - name: X-Frame-Options
+          value: SAMEORIGIN
+        # authentik hardening doc (docs.goauthentik.io/security/security-hardening/).
+        # challenges.cloudflare.com: Turnstile captcha. blob: in frame-src: the flow
+        # page creates same-origin blob: iframes ('self' doesn't match blob:).
+        - name: Content-Security-Policy
+          value: >-
+            default-src 'self'; img-src https: data:; object-src 'none';
+            frame-ancestors 'self'; style-src 'self' 'unsafe-inline';
+            script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;
+            frame-src 'self' blob: https://challenges.cloudflare.com

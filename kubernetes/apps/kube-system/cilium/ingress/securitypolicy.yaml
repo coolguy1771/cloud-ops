@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Hubble UI behind Authentik OIDC, done natively by Envoy Gateway (replaces authservice).
+# Access is gated by the Authentik application's policy (group cloud-ops-admin), as before.
+# redirectURL keeps authservice's callback so the Authentik provider needs no change.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: hubble
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: hubble
+  oidc:
+    provider:
+      issuer: https://auth.cloud.witl.xyz/application/o/hubble/
+    clientIDRef:
+      name: hubble-oidc
+    clientSecret:
+      name: hubble-oidc
+    scopes:
+      - openid
+      - profile
+      - email
+    redirectURL: https://hubble.cloud.witl.xyz/callback
+    logoutPath: /logout
+    cookieConfig:
+      sameSite: Lax
+    refreshToken: true
+  authorization:
+    defaultAction: Allow

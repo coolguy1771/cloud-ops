@@ -89,7 +89,7 @@ data:
               ),
           }
 
-    # Used by the hubble provider (authservice) for the cloud-ops-admin group check.
+    # Used by the hubble provider (Envoy Gateway OIDC) for the cloud-ops-admin group check.
     - model: authentik_providers_oauth2.scopemapping
       identifiers:
         name: OAuth2 groups (ak_groups)

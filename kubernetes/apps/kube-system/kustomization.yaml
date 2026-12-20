@@ -6,6 +6,7 @@ namespace: kube-system
 resources:
   - ./namespace.yaml
   - ./cilium/ks.yaml
+  - ./cilium/ingress-ks.yaml
   - ./descheduler/ks.yaml
   - ./hcloud-csi/ks.yaml
   - ./hcloud-ccm/ks.yaml

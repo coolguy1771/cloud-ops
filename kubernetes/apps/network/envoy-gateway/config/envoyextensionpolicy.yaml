@@ -1,0 +1,118 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_envoyextensionpolicies.yaml
+# Real client IP for Cloudflare -> Hetzner L4 LB (PROXY protocol) -> Envoy -> apps.
+# The origin LB is publicly reachable, so CF client-IP headers are trusted only when
+# the immediate peer (recovered via PROXY protocol) is a Cloudflare published address.
+# Ported from the Istio gateway EnvoyFilter; the CIDR check uses integer division
+# instead of LuaJIT's `bit` module so Envoy Gateway's strict Lua validation passes.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: envoy-external-real-ip
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  lua:
+    - type: Inline
+      inline: |
+        -- Cloudflare published ranges: https://www.cloudflare.com/ips/
+        local CF_V4 = {
+          {"173.245.48.0", 20}, {"103.21.244.0", 22}, {"103.22.200.0", 22},
+          {"103.31.4.0", 22}, {"141.101.64.0", 18}, {"108.162.192.0", 18},
+          {"190.93.240.0", 20}, {"188.114.96.0", 20}, {"197.234.240.0", 22},
+          {"198.41.128.0", 17}, {"162.158.0.0", 15}, {"104.16.0.0", 13},
+          {"104.24.0.0", 14}, {"172.64.0.0", 13}, {"131.0.72.0", 22},
+        }
+        local CF_V6_PREFIXES = {
+          "2400:cb00:", "2606:4700:", "2803:f800:", "2405:b500:",
+          "2405:8100:", "2a06:98c0:", "2c0f:f248:",
+        }
+
+        local function ipv4_to_int(ip)
+          local a, b, c, d = string.match(ip, "^(%d+)%.(%d+)%.(%d+)%.(%d+)$")
+          if not a then return nil end
+          a, b, c, d = tonumber(a), tonumber(b), tonumber(c), tonumber(d)
+          if a > 255 or b > 255 or c > 255 or d > 255 then return nil end
+          return a * 16777216 + b * 65536 + c * 256 + d
+        end
+
+        -- Same as comparing (n & mask) == (p & mask): drop the host bits by division.
+        local function ipv4_in_cidr(ip, prefix, len)
+          local n = ipv4_to_int(ip)
+          local p = ipv4_to_int(prefix)
+          if not n or not p then return false end
+          if len <= 0 then return true end
+          if len >= 32 then return n == p end
+          local block = 2 ^ (32 - len)
+          return math.floor(n / block) == math.floor(p / block)
+        end
+
+        local function peer_ip(handle)
+          local remote = handle:streamInfo():downstreamRemoteAddress()
+          if remote == nil or remote == "" then return nil end
+          local v6 = string.match(remote, "^%[(.-)%]:")
+          if v6 then return string.lower(v6) end
+          return string.match(remote, "^([^:]+):")
+        end
+
+        local function is_cloudflare(ip)
+          if ip == nil or ip == "" then return false end
+          if string.find(ip, ":", 1, true) then
+            for _, pfx in ipairs(CF_V6_PREFIXES) do
+              if string.sub(ip, 1, #pfx) == pfx then return true end
+            end
+            return false
+          end
+          for _, cidr in ipairs(CF_V4) do
+            if ipv4_in_cidr(ip, cidr[1], cidr[2]) then return true end
+          end
+          return false
+        end
+
+        function envoy_on_request(handle)
+          local peer = peer_ip(handle)
+          local from_cf = is_cloudflare(peer)
+          local headers = handle:headers()
+
+          if not from_cf then
+            -- Direct-to-origin: every client-IP header is forgeable, including
+            -- X-Forwarded-For (apps take its leftmost entry), so pin them to the
+            -- real peer recovered via PROXY protocol.
+            headers:remove("cf-connecting-ip")
+            headers:remove("true-client-ip")
+            if peer ~= nil and peer ~= "" then
+              headers:replace("x-forwarded-for", peer)
+              headers:replace("x-real-ip", peer)
+            else
+              headers:remove("x-forwarded-for")
+              headers:remove("x-real-ip")
+            end
+            return
+          end
+
+          local cf = headers:get("cf-connecting-ip")
+          local ip = cf
+          if ip == nil or ip == "" then
+            local xff = headers:get("x-forwarded-for")
+            if xff ~= nil and xff ~= "" then
+              ip = string.match(xff, "([^,%s]+)")
+            end
+          end
+          if ip ~= nil and ip ~= "" then
+            headers:replace("x-real-ip", ip)
+            if cf ~= nil and cf ~= "" then
+              headers:replace("x-forwarded-for", cf)
+            end
+          end
+          if headers:get("x-forwarded-proto") == nil then
+            headers:add("x-forwarded-proto", "https")
+          end
+          if headers:get("x-forwarded-host") == nil then
+            local host = headers:get(":authority")
+            if host ~= nil then
+              headers:add("x-forwarded-host", host)
+            end
+          end
+        end

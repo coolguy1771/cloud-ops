@@ -3,6 +3,8 @@ apiVersion: security.istio.io/v1
 kind: PeerAuthentication
 metadata:
   name: default
+# PERMISSIVE while Istio is being removed: the Envoy Gateway proxies are not mesh
+# members and send plaintext to ambient backends. Mesh-to-mesh traffic stays mTLS.
 spec:
   mtls:
-    mode: STRICT
+    mode: PERMISSIVE

@@ -11,8 +11,8 @@ spec:
   hostnames:
     - flux-webhook.cloud.witl.xyz
   parentRefs:
-    - name: istio
-      namespace: istio-ingress
+    - name: envoy-external
+      namespace: network
       sectionName: https
   rules:
     - backendRefs:

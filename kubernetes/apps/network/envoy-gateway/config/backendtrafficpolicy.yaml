@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_backendtrafficpolicies.yaml
+# Per-proxy local rate limit (same scope as the Istio gateway's local_ratelimit:
+# 2000-token burst refilled at 200/s). Applies to every route on the Gateway.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: envoy-external
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: envoy-external
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        # Burst ceiling.
+        - limit:
+            requests: 2000
+            unit: Second
+        # Sustained average of 200 req/s.
+        - limit:
+            requests: 12000
+            unit: Minute
+  tcpKeepalive:
+    idleTime: 600s
+    interval: 60s
+    probes: 9

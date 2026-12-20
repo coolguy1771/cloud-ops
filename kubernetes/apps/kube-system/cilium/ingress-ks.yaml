@@ -1,0 +1,23 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Hubble UI exposure, kept out of the cilium Kustomization so Cilium itself never
+# depends on the gateway or external-secrets being up.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: hubble-ingress
+spec:
+  dependsOn:
+    - name: cilium
+    - name: envoy-gateway-config
+      namespace: network
+    - name: onepassword-connect
+      namespace: external-secrets
+  interval: 1h
+  path: ./kubernetes/apps/kube-system/cilium/ingress
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: cilium
+  targetNamespace: kube-system
+  wait: false

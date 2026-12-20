@@ -1,0 +1,56 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Controller (Helm chart + CRDs). Config (EnvoyProxy, Gateway, policies) is a separate
+# Kustomization so it only applies once the controller and its CRDs are ready.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: envoy-gateway
+spec:
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: envoy-gateway
+      namespace: network
+  interval: 1h
+  path: ./kubernetes/apps/network/envoy-gateway/app
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: envoy-gateway
+  targetNamespace: network
+  timeout: 10m
+  wait: false
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: envoy-gateway-config
+spec:
+  dependsOn:
+    - name: envoy-gateway
+    - name: certificates-import
+    # Mesh-wide PeerAuthentication must be PERMISSIVE before the (non-mesh) proxies
+    # send plaintext to ambient backends. Remove once Istio is uninstalled.
+    - name: istio
+      namespace: istio-system
+  healthChecks:
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      name: envoy-external
+      namespace: network
+  healthCheckExprs:
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      current: status.conditions.filter(e, e.type == 'Programmed').all(e, e.status == 'True')
+      failed: status.conditions.filter(e, e.type == 'Accepted').all(e, e.status == 'False')
+  interval: 1h
+  path: ./kubernetes/apps/network/envoy-gateway/config
+  prune: true
+  sourceRef:
+    kind: ExternalArtifact
+    name: envoy-gateway
+  targetNamespace: network
+  timeout: 10m
+  wait: false

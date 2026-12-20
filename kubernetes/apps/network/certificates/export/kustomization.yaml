@@ -6,4 +6,3 @@ resources:
   - ./certificate.yaml
   - ./externalsecret.yaml
   - ./pushsecret.yaml
-  - ./referencegrant.yaml

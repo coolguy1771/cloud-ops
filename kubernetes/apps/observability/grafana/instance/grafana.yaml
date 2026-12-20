@@ -19,7 +19,7 @@ spec:
     server:
       enable_gzip: "true"
       root_url: "https://grafana.cloud.witl.xyz"
-      # Honor X-Forwarded-* from Istio Gateway (real client IP / scheme).
+      # Honor X-Forwarded-* from the Envoy Gateway (real client IP / scheme).
       serve_from_sub_path: "false"
     analytics:
       check_for_updates: "false"
@@ -43,15 +43,6 @@ spec:
       role_attribute_path: "(contains(groups[*], 'Grafana Access') || contains(groups[*], 'Observability Superuser')) && 'Admin' || 'Viewer'"
       use_pkce: "true"
       use_refresh_token: "true"
-    auth.jwt:
-      enabled: "true"
-      header_name: Authorization
-      email_claim: sub
-      username_claim: sub
-      jwk_set_url: "https://auth.cloud.witl.xyz/application/o/grafana-kiali-m2m/jwks/"
-      expect_claims: '{"iss":"https://auth.cloud.witl.xyz/application/o/grafana-kiali-m2m/"}'
-      auto_sign_up: "true"
-      role_attribute_path: "'Viewer'"
     auth.anonymous:
       enabled: "false"
     database:
@@ -159,8 +150,8 @@ spec:
       hostnames:
         - grafana.cloud.witl.xyz
       parentRefs:
-        - name: istio
-          namespace: istio-ingress
+        - name: envoy-external
+          namespace: network
           sectionName: https
       rules:
         - backendRefs:
