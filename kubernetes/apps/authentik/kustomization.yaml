@@ -6,4 +6,5 @@ namespace: authentik
 resources:
   - ./namespace.yaml
   - ./networkpolicy.yaml
+  - ./referencegrant.yaml
   - ./authentik/ks.yaml
