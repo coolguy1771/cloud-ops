@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
 # Any in-cluster client, scoped to the workloads' own ports:
-# external-dns metrics (7979) and the disabled cloudflare-tunnel (8080).
+# external-dns metrics (7979) and cloudflare-tunnel metrics (8080).
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -17,8 +17,18 @@ spec:
               protocol: TCP
             - port: "8080"
               protocol: TCP
-    # Alloy PodMonitor/ServiceMonitor scrapes may address pod IPs directly.
+    # Alloy PodMonitor/ServiceMonitor scrapes may address pod IPs directly. Metrics
+    # ports only: the Envoy listener (10443) must stay reachable from cloudflared alone,
+    # because the real-IP Lua trusts client-IP headers from the pod network.
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: observability
             app.kubernetes.io/name: alloy-metrics
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "19001"
+              protocol: TCP

@@ -24,10 +24,10 @@ spec:
     alpnProtocols:
       - h2
       - http/1.1
-  # The Hetzner LB sends PROXY protocol (uses-proxyprotocol in envoyproxy.yaml); the
-  # recovered peer feeds the Cloudflare-aware real-IP Lua (envoyextensionpolicy.yaml).
+  # Cutover to Cloudflare Tunnel: the Hetzner LB still sends PROXY protocol, cloudflared
+  # does not. optional accepts both until the LB is removed (then this block goes away).
   proxyProtocol:
-    optional: false
+    optional: true
   connection:
     connectionLimit:
       value: 10000
@@ -93,10 +93,10 @@ spec:
     alpnProtocols:
       - h2
       - http/1.1
-  # The Hetzner LB sends PROXY protocol (uses-proxyprotocol in envoyproxy.yaml); the
-  # recovered peer feeds the Cloudflare-aware real-IP Lua (envoyextensionpolicy.yaml).
+  # Cutover to Cloudflare Tunnel: the Hetzner LB still sends PROXY protocol, cloudflared
+  # does not. optional accepts both until the LB is removed (then this block goes away).
   proxyProtocol:
-    optional: false
+    optional: true
   connection:
     connectionLimit:
       value: 10000
