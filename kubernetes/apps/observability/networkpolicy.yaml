@@ -1,11 +1,9 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/cilium.io/ciliumnetworkpolicy_v2.json
-# Leaving Istio ambient: traffic now arrives on the workloads' own ports instead of
-# ztunnel's HBONE port. Same L4 reach as before (any in-cluster client), port-scoped:
+# Any in-cluster client, scoped to the workloads' own ports:
 # Grafana 3000/9094, Loki 3100, Tempo 3200, OTLP 4317/4318, memberlist 7946,
 # gRPC 9095, memcached 11211/9150, Alloy 12345, kube-state-metrics 8080/8081,
 # alloy-operator 8081/8082, grafana-operator 8888/9090.
-# 15008 stays until istio-system is uninstalled, for clients still in the mesh.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
@@ -48,8 +46,6 @@ spec:
             - port: "11211"
               protocol: TCP
             - port: "12345"
-              protocol: TCP
-            - port: "15008"
               protocol: TCP
     # Envoy Gateway proxies (public ingress).
     - fromEndpoints:

@@ -1,6 +1,6 @@
 locals {
   # Machine-only API hosts. Every request is authenticated at the origin (JWT at
-  # the Istio gateway for loki/mimir/tempo, HMAC-signed receiver URLs for Flux
+  # the Envoy Gateway for loki/mimir/tempo, HMAC-signed receiver URLs for Flux
   # webhooks), and every legitimate client is automated, so bot scoring and the
   # geo challenge add friction without protection. Managed WAF still applies.
   api_hosts = [
@@ -22,7 +22,7 @@ locals {
   ]
 
   # Bot fight mode and the geo challenge apply to interactive hosts only
-  # (Authentik login, Grafana, Kiali, Hubble, public witl.xyz sites); API hosts
+  # (Authentik login, Grafana, Hubble, public witl.xyz sites); API hosts
   # and Authentik's machine OIDC endpoints are exempted by host/path, not by
   # source IP or ASN, so new clients need no rule changes.
   #
@@ -69,7 +69,7 @@ locals {
       logging = { enabled = true }
     },
     {
-      # Grafana/istiod/authservice in the cluster and external Alloy agents call
+      # Grafana and Envoy Gateway (JWKS, Hubble OIDC) in the cluster and external Alloy agents call
       # these. Login and admin paths stay behind bot fight mode, the geo
       # challenge and the interactive-auth rate limit.
       ref         = "4d2b736a6b2f4fe3b8731c1aa38a4a9f"
