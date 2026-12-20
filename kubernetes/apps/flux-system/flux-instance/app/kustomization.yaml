@@ -11,3 +11,4 @@ resources:
   - ./podmonitor.yaml
   - ./prometheusrule.yaml
   - ./reciever.yaml
+  - ./securitypolicy.yaml

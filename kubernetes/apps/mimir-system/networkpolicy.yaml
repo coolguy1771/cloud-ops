@@ -14,11 +14,12 @@ spec:
         - ports:
             - port: "15008"
               protocol: TCP
-    # Kiali runs outside ambient and queries Mimir's Prometheus API directly.
+    # Envoy Gateway proxies (not mesh members, so plaintext on the app port).
     - fromEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: istio-system
-            app.kubernetes.io/name: kiali
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
       toPorts:
         - ports:
             - port: "8080"

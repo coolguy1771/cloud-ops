@@ -1,0 +1,152 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Ingest: mimir:write scope from either issuer (paths are scoped by the HTTPRoute).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: mimir-write
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: mimir-write
+  # Same issuers as the Istio RequestAuthentication. optional: requests without a
+  # token reach authorization (and are denied there unless a rule allows them);
+  # a present-but-invalid token is rejected with 401.
+  jwt:
+    optional: true
+    providers:
+      - name: grafana
+        issuer: https://auth.cloud.witl.xyz/application/o/grafana/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+      - name: observability-m2m
+        issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: write-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["mimir:write"]
+      - name: write-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["mimir:write"]
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Query/ops endpoints listed on the HTTPRoute (no shutdown/prepare-*/delete_tenant*).
+# GET/POST everywhere; DELETE only for ruler rules and Alertmanager config.
+# Grafana users: grafana issuer + tenant scope. Machines: mimir:read from either issuer.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: mimir-read
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: mimir-read
+  # Same issuers as the Istio RequestAuthentication. optional: requests without a
+  # token reach authorization (and are denied there unless a rule allows them);
+  # a present-but-invalid token is rejected with 401.
+  jwt:
+    optional: true
+    providers:
+      - name: grafana
+        issuer: https://auth.cloud.witl.xyz/application/o/grafana/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+      - name: observability-m2m
+        issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+  authorization:
+    defaultAction: Deny
+    rules:
+      # Public readiness probe (any client).
+      - name: ready
+        action: Allow
+        principal:
+          clientCIDRs:
+            - 0.0.0.0/0
+            - ::/0
+        operation:
+          path:
+            type: PathPrefix
+            value: /ready
+      - name: tenant-read
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["tenant"]
+        operation:
+          methods: [GET, POST]
+      - name: tenant-delete
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["tenant"]
+        operation:
+          methods: [DELETE]
+          path:
+            type: RegularExpression
+            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts)$"
+      - name: read-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["mimir:read"]
+        operation:
+          methods: [GET, POST]
+      - name: read-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["mimir:read"]
+        operation:
+          methods: [GET, POST]
+      - name: delete-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["mimir:read"]
+        operation:
+          methods: [DELETE]
+          path:
+            type: RegularExpression
+            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts)$"
+      - name: delete-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["mimir:read"]
+        operation:
+          methods: [DELETE]
+          path:
+            type: RegularExpression
+            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts)$"

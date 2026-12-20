@@ -161,9 +161,9 @@ spec:
           hostnames:
             - auth.cloud.witl.xyz
           parentRefs:
-            - name: istio
-              namespace: istio-ingress
-              sectionName: https
+            - name: envoy-external
+              namespace: network
+              sectionName: https-auth
     worker:
       podAnnotations:
         secret.reloader.stakater.com/reload: authentik-secrets

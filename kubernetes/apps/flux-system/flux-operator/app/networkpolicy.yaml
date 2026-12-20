@@ -28,3 +28,13 @@ spec:
               protocol: TCP
             - port: "15008"
               protocol: TCP
+    # Envoy Gateway proxies serving flux-operator.cloud.witl.xyz.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: network
+            app.kubernetes.io/name: envoy
+            app.kubernetes.io/component: proxy
+      toPorts:
+        - ports:
+            - port: "9080"
+              protocol: TCP

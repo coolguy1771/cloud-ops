@@ -1,0 +1,13 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./backendtrafficpolicy.yaml
+  - ./clienttrafficpolicy.yaml
+  - ./envoyextensionpolicy.yaml
+  - ./envoyproxy.yaml
+  - ./gateway.yaml
+  - ./networkpolicy.yaml
+  - ./podmonitor.yaml
+  - ./securitypolicy.yaml

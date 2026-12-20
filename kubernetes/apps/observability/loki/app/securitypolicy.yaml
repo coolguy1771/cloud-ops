@@ -1,0 +1,202 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Push/OTLP/UI: loki:write scope from either issuer.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: loki-write
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: loki-write
+  # Same issuers as the Istio RequestAuthentication. optional: requests without a
+  # token reach authorization (and are denied there unless a rule allows them);
+  # a present-but-invalid token is rejected with 401.
+  jwt:
+    optional: true
+    providers:
+      - name: grafana
+        issuer: https://auth.cloud.witl.xyz/application/o/grafana/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+      - name: observability-m2m
+        issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: write-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["loki:write"]
+      - name: write-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["loki:write"]
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Readiness probe: public.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: loki-ready
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: loki-ready
+  authorization:
+    defaultAction: Allow
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Queries: Grafana users (grafana issuer + tenant scope) or loki:read from either issuer.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: loki-read
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: loki-read
+  # Same issuers as the Istio RequestAuthentication. optional: requests without a
+  # token reach authorization (and are denied there unless a rule allows them);
+  # a present-but-invalid token is rejected with 401.
+  jwt:
+    optional: true
+    providers:
+      - name: grafana
+        issuer: https://auth.cloud.witl.xyz/application/o/grafana/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+      - name: observability-m2m
+        issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: tenant
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["tenant"]
+      - name: read-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["loki:read"]
+      - name: read-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["loki:read"]
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
+# Rules API: same principals as loki-read. Log deletion: loki:write only.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: loki-backend
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: loki-backend
+  # Same issuers as the Istio RequestAuthentication. optional: requests without a
+  # token reach authorization (and are denied there unless a rule allows them);
+  # a present-but-invalid token is rejected with 401.
+  jwt:
+    optional: true
+    providers:
+      - name: grafana
+        issuer: https://auth.cloud.witl.xyz/application/o/grafana/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/grafana/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+      - name: observability-m2m
+        issuer: https://auth.cloud.witl.xyz/application/o/observability-m2m/
+        remoteJWKS:
+          uri: https://auth.cloud.witl.xyz/application/o/observability-m2m/jwks/
+        claimToHeaders:
+          - claim: tenant_id
+            header: X-Scope-OrgID
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: delete-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["loki:write"]
+        operation:
+          path:
+            type: PathPrefix
+            value: /loki/api/v1/delete
+      - name: delete-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["loki:write"]
+        operation:
+          path:
+            type: PathPrefix
+            value: /loki/api/v1/delete
+      - name: tenant
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["tenant"]
+        operation:
+          path:
+            type: PathPrefix
+            value: /loki/api/v1/delete
+            invert: true
+      - name: read-grafana
+        action: Allow
+        principal:
+          jwt:
+            provider: grafana
+            scopes: ["loki:read"]
+        operation:
+          path:
+            type: PathPrefix
+            value: /loki/api/v1/delete
+            invert: true
+      - name: read-observability-m2m
+        action: Allow
+        principal:
+          jwt:
+            provider: observability-m2m
+            scopes: ["loki:read"]
+        operation:
+          path:
+            type: PathPrefix
+            value: /loki/api/v1/delete
+            invert: true

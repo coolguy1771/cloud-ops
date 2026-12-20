@@ -1,0 +1,55 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/gatewayclass_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: envoy
+    namespace: network
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/gateway.networking.k8s.io/gateway_v1.json
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: envoy-external
+  annotations:
+    # Publish A/AAAA for routes to the Hetzner LB (Cloudflare proxied via extraArgs).
+    external-dns.alpha.kubernetes.io/hostname: "*.cloud.witl.xyz"
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.cloud.witl.xyz"
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: cloud-witl-xyz-tls
+    # Dedicated listener so Authentik's CSP can be applied add-if-absent to that host
+    # only (ClientTrafficPolicy can target a listener, not a hostname). The more
+    # specific hostname wins over the wildcard listener for auth.cloud.witl.xyz.
+    - name: https-auth
+      protocol: HTTPS
+      port: 443
+      hostname: auth.cloud.witl.xyz
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: authentik
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: cloud-witl-xyz-tls

@@ -1,0 +1,126 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_envoyproxies.yaml
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: envoy
+spec:
+  logging:
+    level:
+      default: warn
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        name: envoy-external
+        container:
+          # Envoy 1.40 for ML-KEM (MLKEM1024/X25519MLKEM768) key exchange; see clienttrafficpolicy.
+          image: mirror.gcr.io/envoyproxy/envoy:v1.40.2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 1Gi
+        pod:
+          labels:
+            # Not an ambient mesh member (the mesh is being removed).
+            istio.io/dataplane-mode: none
+          affinity:
+            podAntiAffinity:
+              # preferred, not required: a hard region constraint blocks the surge pod
+              # during a rolling update once all 3 regions already hold a pod.
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/component: proxy
+                        app.kubernetes.io/name: envoy
+                    topologyKey: topology.kubernetes.io/region
+                - weight: 50
+                  podAffinityTerm:
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/component: proxy
+                        app.kubernetes.io/name: envoy
+                    topologyKey: kubernetes.io/hostname
+      # Floor of 3 keeps one proxy per Hetzner region (fsn1/nbg1/hel1).
+      envoyHpa:
+        minReplicas: 3
+        maxReplicas: 6
+        behavior:
+          scaleDown:
+            stabilizationWindowSeconds: 600
+            policies:
+              - type: Percent
+                value: 50
+                periodSeconds: 120
+          scaleUp:
+            stabilizationWindowSeconds: 120
+        metrics:
+          - type: Resource
+            resource:
+              name: cpu
+              target:
+                type: Utilization
+                averageUtilization: 75
+      envoyPDB:
+        minAvailable: 1
+      envoyService:
+        name: envoy-external
+        annotations:
+          load-balancer.hetzner.cloud/name: cloud-ops-envoy-external
+          load-balancer.hetzner.cloud/network-zone: eu-central
+          load-balancer.hetzner.cloud/use-private-ip: "true"
+          # Keep the LB's private IP out of Service/Gateway status: external-dns
+          # publishes every status address and Cloudflare rejects proxied records
+          # for private targets (error 9003), failing every sync (ExternalDNSStale).
+          load-balancer.hetzner.cloud/disable-private-ingress: "true"
+          load-balancer.hetzner.cloud/network: cloud-ops
+          # Preserve the real peer (Cloudflare edge or direct client) through the LB +
+          # Cilium SNAT. Must stay paired with proxyProtocol in clienttrafficpolicy.yaml.
+          load-balancer.hetzner.cloud/uses-proxyprotocol: "true"
+  shutdown:
+    drainTimeout: 60s
+  telemetry:
+    accessLog:
+      settings:
+        - format:
+            type: JSON
+            json:
+              start_time: "%START_TIME%"
+              method: "%REQ(:METHOD)%"
+              authority: "%REQ(:AUTHORITY)%"
+              path: "%REQ(X-ENVOY-ORIGINAL-PATH?:PATH)%"
+              protocol: "%PROTOCOL%"
+              response_code: "%RESPONSE_CODE%"
+              response_flags: "%RESPONSE_FLAGS%"
+              response_code_details: "%RESPONSE_CODE_DETAILS%"
+              bytes_received: "%BYTES_RECEIVED%"
+              bytes_sent: "%BYTES_SENT%"
+              duration: "%DURATION%"
+              upstream_host: "%UPSTREAM_HOST%"
+              x_forwarded_for: "%REQ(X-FORWARDED-FOR)%"
+              user_agent: "%REQ(USER-AGENT)%"
+              request_id: "%REQ(X-REQUEST-ID)%"
+              trace_id: "%TRACE_ID%"
+              tls_version: "%DOWNSTREAM_TLS_VERSION%"
+              tls_cipher: "%DOWNSTREAM_TLS_CIPHER%"
+          sinks:
+            - type: File
+              file:
+                path: /dev/stdout
+    metrics:
+      prometheus:
+        compression:
+          type: Gzip
+    # Same pipeline Istio's Telemetry used: Alloy derives service-graph metrics, then Tempo.
+    tracing:
+      samplingRate: 10
+      provider:
+        type: OpenTelemetry
+        backendRefs:
+          - name: k8s-monitoring-alloy-receiver
+            namespace: observability
+            port: 4317

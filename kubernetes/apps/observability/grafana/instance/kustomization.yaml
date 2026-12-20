@@ -11,6 +11,7 @@ resources:
   - ./peerauthentication.yaml
   - ./poddisruptionbudget.yaml
   - ./servicemonitor.yaml
+  - ./securitypolicy.yaml
 
 configMapGenerator:
   - name: istio-workload-dashboard
