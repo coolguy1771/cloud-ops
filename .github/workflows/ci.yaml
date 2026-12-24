@@ -21,7 +21,7 @@ env:
   # Root Kustomization, so the cluster-apps HelmRelease/Kustomization defaults are rendered too.
   FLATE_PATH: ./kubernetes/flux/cluster
   # renovate: datasource=github-releases depName=home-operations/flate
-  FLATE_VERSION: 0.8.2
+  FLATE_VERSION: 0.8.3
   # renovate: datasource=github-releases depName=siderolabs/talos
   TALOS_VERSION: v1.14.7
 
