@@ -22,7 +22,7 @@ metadata:
     external-dns.alpha.kubernetes.io/hostname: "*.cloud.witl.xyz"
     # Publish every attached route as a CNAME to the Cloudflare Tunnel (DNSEndpoint in
     # cloudflare-tunnel) instead of an A record to the load balancer.
-    external-dns.alpha.kubernetes.io/target: external.cloud.witl.xyz
+    external-dns.kubernetes.io/target: external.cloud.witl.xyz
 spec:
   gatewayClassName: envoy
   listeners:
