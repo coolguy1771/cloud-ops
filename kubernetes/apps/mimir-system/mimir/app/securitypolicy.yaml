@@ -64,7 +64,8 @@ spec:
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_securitypolicies.yaml
 # Query/ops endpoints listed on the HTTPRoute (no shutdown/prepare-*/delete_tenant*).
-# GET/POST everywhere; DELETE only for ruler rules and Alertmanager config.
+# GET/POST everywhere; DELETE only for ruler rules, Alertmanager config, and expiring
+# a silence (Grafana Alerting UI: DELETE /alertmanager/api/v2/silence/<id>).
 # Grafana users: grafana issuer + tenant scope. Machines: mimir:read from either issuer.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
@@ -143,7 +144,7 @@ spec:
           methods: [DELETE]
           path:
             type: RegularExpression
-            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts)$"
+            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts|alertmanager/api/v2/silence/[0-9a-f-]+)$"
       - name: read-grafana
         action: Allow
         principal:
@@ -170,7 +171,7 @@ spec:
           methods: [DELETE]
           path:
             type: RegularExpression
-            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts)$"
+            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts|alertmanager/api/v2/silence/[0-9a-f-]+)$"
       - name: delete-observability-m2m
         action: Allow
         principal:
@@ -181,4 +182,4 @@ spec:
           methods: [DELETE]
           path:
             type: RegularExpression
-            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts)$"
+            value: "^/(prometheus/config/v1/rules/.+|api/v1/alerts|alertmanager/api/v2/silence/[0-9a-f-]+)$"

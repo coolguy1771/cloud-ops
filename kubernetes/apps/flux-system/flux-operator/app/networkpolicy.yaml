@@ -20,6 +20,16 @@ spec:
               protocol: TCP
             - port: "9080"
               protocol: TCP
+    # Alloy scrapes /metrics (flux_instance_info, flux_resource_info). `{}` above only
+    # matches flux-system; with Istio gone, scrapes arrive on 8080 directly.
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: observability
+            app.kubernetes.io/name: alloy-metrics
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # Envoy Gateway proxies serving flux-operator.cloud.witl.xyz.
     - fromEndpoints:
         - matchLabels:

@@ -178,4 +178,15 @@ spec:
           stabilityLevel: experimental
           clustering:
             portName: tcp
+        # Load this cluster's PrometheusRules into the shared witl-xyz ruler. The prefix
+        # must differ from home-ops (default "alloy"): each Alloy treats every namespace
+        # under its prefix as its own and deletes ones it doesn't have locally.
+        # Clustered: only one alloy-metrics pod writes to the ruler API.
+        extraConfig: |-
+          mimir.rules.kubernetes "mimir" {
+            address                = "http://mimir-app.mimir-system.svc.cluster.local:8080"
+            tenant_id              = "witl-xyz"
+            mimir_namespace_prefix = "cloud-ops"
+            sync_interval          = "2m"
+          }
       alloy-receiver: {}
