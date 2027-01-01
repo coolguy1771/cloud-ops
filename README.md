@@ -104,7 +104,7 @@ Key namespaces to check:
 
 ## Ingress (Envoy Gateway)
 
-Envoy Gateway (`kubernetes/apps/network/envoy-gateway/`) runs one Gateway, `envoy-external`, behind a Hetzner load balancer with PROXY protocol, serving `*.cloud.witl.xyz` (Authentik on its own `https-auth` listener).
+Envoy Gateway (`kubernetes/apps/network/envoy-gateway/`) runs one Gateway, `envoy-external`, reachable only through a Cloudflare Tunnel (`network/cloudflare-tunnel`; no public load balancer), serving `*.cloud.witl.xyz` (Authentik on its own `https-auth` listener).
 
 - TLS 1.3 only with post-quantum key exchange (`X25519MLKEM768`, `MLKEM1024`) — `config/clienttrafficpolicy.yaml`.
 - The Gateway's SecurityPolicy denies by default: every HTTPRoute needs its own `securitypolicy.yaml` beside it (JWT + scope rules for Mimir/Loki/Tempo, OIDC for Hubble, explicit allow for apps that authenticate themselves).

@@ -1,10 +1,8 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/envoyproxy/gateway/refs/tags/v1.10.1/charts/gateway-helm/charts/crds/crds/generated/gateway.envoyproxy.io_envoyextensionpolicies.yaml
-# Real client IP. Two paths during the cutover to Cloudflare Tunnel:
-#   Cloudflare -> Hetzner LB (PROXY protocol) -> Envoy: peer is a Cloudflare address.
-#   Cloudflare -> cloudflared (pod) -> Envoy: peer is a pod IP. Only cloudflared may
-#   reach the proxies from the pod network (envoy-gateway/config/networkpolicy.yaml).
-# CF client-IP headers are trusted only from those peers.
+# Real client IP: Cloudflare -> cloudflared (pod) -> Envoy, so the peer is a pod IP.
+# Only cloudflared may reach the proxies (envoy-gateway/config/networkpolicy.yaml), so
+# CF client-IP headers are trusted from the pod network and from Cloudflare's ranges.
 # Ported from the Istio gateway EnvoyFilter; the CIDR check uses integer division
 # instead of LuaJIT's `bit` module so Envoy Gateway's strict Lua validation passes.
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -87,7 +85,7 @@ spec:
           if not from_cf then
             -- Direct-to-origin: every client-IP header is forgeable, including
             -- X-Forwarded-For (apps take its leftmost entry), so pin them to the
-            -- real peer recovered via PROXY protocol.
+            -- real TCP peer.
             headers:remove("cf-connecting-ip")
             headers:remove("true-client-ip")
             if peer ~= nil and peer ~= "" then
