@@ -84,14 +84,21 @@ spec:
         data:
           config.yaml: |-
             ingress:
+              # One rule per Envoy listener, each with a fixed SNI and its own connection pool.
+              # matchSNItoHost shares one pool across hosts, so auth requests reuse
+              # connections opened for the wildcard listener and get a 404.
+              - hostname: "auth.cloud.witl.xyz"
+                originRequest:
+                  http2Origin: true
+                  keepAliveTimeout: 3600s
+                  originServerName: auth.cloud.witl.xyz
+                  tcpKeepAlive: 7200s
+                service: https://envoy-external.network.svc.cluster.local:443
               - hostname: "*.cloud.witl.xyz"
                 originRequest:
                   http2Origin: true
                   keepAliveTimeout: 3600s
-                  # SNI = the request's host, so auth.cloud.witl.xyz reaches its own
-                  # https-auth listener (a fixed SNI would land everything on the wildcard).
-                  # The origin cert (*.cloud.witl.xyz, Let's Encrypt) is verified.
-                  matchSNItoHost: true
+                  originServerName: external.cloud.witl.xyz
                   tcpKeepAlive: 7200s
                 service: https://envoy-external.network.svc.cluster.local:443
               - service: http_status:404
